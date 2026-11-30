@@ -17,7 +17,7 @@ For older changelogs, see:
    :backlinks: none
 
 -------------------------------
-New in version 3.1 (2026-??-??)
+New in version 3.1 (2026-11-30)
 -------------------------------
 
 Major changes
