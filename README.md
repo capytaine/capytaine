@@ -1,8 +1,7 @@
 # Capytaine: a linear potential flow BEM solver with Python.
 
-![CI status](https://github.com/capytaine/capytaine/actions/workflows/test_new_commits.yaml/badge.svg?event=push)
-![CI status](https://github.com/capytaine/capytaine/actions/workflows/test_with_latest_dependencies.yaml/badge.svg)
-
+[![CI status](https://github.com/capytaine/capytaine/actions/workflows/test_new_commits.yaml/badge.svg?event=push)](https://github.com/capytaine/capytaine/actions/workflows/test_new_commits.yaml)
+[![CI status](https://github.com/capytaine/capytaine/actions/workflows/test_with_latest_dependencies.yaml/badge.svg)](https://github.com/capytaine/capytaine/actions/workflows/test_with_latest_dependencies.yaml)
 
 Capytaine is Python package for the simulation of the interaction between water waves and floating bodies in frequency domain.
 It is built around a full rewrite of the open source Boundary Element Method (BEM) solver Nemoh for the linear potential flow wave theory.
@@ -27,7 +26,7 @@ or as a standalone executable (with some drawbacks) at https://github.com/capyta
 
 ## Documentation
 
-[https://capytaine.github.io/](https://capytaine.github.io/)
+[https://capytaine.org/](https://capytaine.org/)
 
 [![DOI](http://joss.theoj.org/papers/10.21105/joss.01341/status.svg)](https://doi.org/10.21105/joss.01341)
 
