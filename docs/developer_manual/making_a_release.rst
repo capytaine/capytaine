@@ -25,11 +25,14 @@ Dry-run packaging
 - To dry-run the conda packaging, open a pull-request named ``release-vx.y`` on https://github.com/conda-forge/capytaine-feedstock and update the ``recipe/meta.yaml`` to use::
 
     source:
-        git_url: https://github.com/capytaine/capytaine
-        git_rev: master
-        git_depth: 1
+        url: https://github.com/capytaine/capytaine/archive/refs/heads/master.tar.gz
 
 to build the version of the master branch.
+The hash will need to be updated, get it with::
+
+    wget https://github.com/capytaine/capytaine/archive/refs/heads/master.tar.gz
+    sha256sum master.tar.gz
+
 The conda-forge CI will run the compilation.
 DO NOT merge the PR yet.
 
@@ -65,19 +68,22 @@ Update documentation
 
 In the repository of the website https://github.com/capytaine/capytaine.github.io, use the latest version of the documentation available in the directory ``master`` to make the new documentation and update the symlink ``stable``::
 
-    mv master v2.1
+    mv master v3.1.0
     rm stable
-    ln -s v2.1 stable
+    ln -s v3.1.0 stable
+    ln -s v3.1.0 v3.1
 
-In the new version documentation (`v2.1` in this example), remove the banner on top of the pages ::
+In the new version documentation (`v3.1` in this example), remove the banner on top of the pages ::
 
-    sed -i '/sed/!{/new-doc-warning-banner/d}' $(rg -l 'new-doc')
+    sed -i '/sed/!{/<div id="new-doc-warning-banner">/d}' $(rg -l 'new-doc' --glob '*.html')
 
 where the ``/sed/!{...}`` pattern is only meant to avoid deleting this line here in the documentation.
 
-In the former stable documentation (`v2.0` in this example), add a banner on top of the pages just after the ``<body>`` tag::
+In the former stable documentation (`v3.0` in this example), add a banner on top of the pages just after the ``<body>`` tag::
 
     sed -i '/<body>/a   <div id="old-doc-warning-banner" style="width:100%; background-color:#F0E68C; text-align: center;">This page is part of the documentation of an old version of Capytaine. <a href="https://capytaine.org/stable/">Latest stable version is available here.</a></div>' $(rg -l "<body>")
+
+If the validation tests have been updated, replace the ``validation.html``.
 
 Commit and push to https://github.com/capytaine/capytaine.github.io.
 
