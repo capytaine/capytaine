@@ -169,12 +169,12 @@ def test_face_distributions_with_gaps_in_the_test_matrix():
             sel = dict(omega=res.omega, wave_direction=res.problem.wave_direction)
             kind = "diffraction"
         np.testing.assert_array_equal(dataset[f"pressure_hull_{kind}"].sel(**sel).values, res.pressure[body.hull_mask])
-        np.testing.assert_array_equal(dataset[f"sources_{kind}"].sel(**sel).values, res.sources[body.hull_mask])
+        np.testing.assert_array_equal(dataset[f"sources_hull_{kind}"].sel(**sel).values, res.sources[body.hull_mask])
         np.testing.assert_array_equal(dataset[f"sources_lid_{kind}"].sel(**sel).values, res.sources[~body.hull_mask])
 
-    for var in ("pressure_hull_radiation", "sources_radiation", "sources_lid_radiation"):
+    for var in ("pressure_hull_radiation", "sources_hull_radiation", "sources_lid_radiation"):
         assert np.all(np.isnan(dataset[var].sel(omega=2.0, radiating_dof="Surge").values))
-    for var in ("pressure_hull_diffraction", "pressure_hull_incident", "sources_diffraction", "sources_lid_diffraction"):
+    for var in ("pressure_hull_diffraction", "pressure_hull_incident", "sources_hull_diffraction", "sources_lid_diffraction"):
         assert np.all(np.isnan(dataset[var].sel(omega=2.0, wave_direction=np.pi/3).values))
     assert not np.any(np.isnan(dataset["pressure_hull_incident"].sel(omega=1.0).values))
 

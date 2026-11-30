@@ -486,10 +486,10 @@ VARIABLES_ATTRIBUTES = {
             'long_name': "Incident wave pressure on the hull",
             'units': 'Pa',
             },
-        "sources_diffraction": {
+        "sources_hull_diffraction": {
             'long_name': "Diffraction source distribution on the hull",
             },
-        "sources_radiation": {
+        "sources_hull_radiation": {
             'long_name': "Radiation source distribution on the hull",
             },
         "sources_lid_diffraction": {
@@ -812,7 +812,7 @@ def assemble_dataset(results,
         variables = {  # name: (values, on_hull)
             # No pressure on the lid: it is not a physical surface.
             f"pressure_hull_{kind}": (lambda r: r.pressure, True),
-            f"{unknown}_{kind}": (lambda r: getattr(r, unknown), True),
+            f"{unknown}_hull_{kind}": (lambda r: getattr(r, unknown), True),
             f"{unknown}_lid_{kind}": (lambda r: getattr(r, unknown), False),
             }
         if kind == "diffraction" and any(r.pressure is not None for r in selected):

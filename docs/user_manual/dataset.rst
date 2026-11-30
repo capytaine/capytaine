@@ -144,9 +144,9 @@ arguments to store more information in the dataset:
      The integrals of :code:`pressure_hull_diffraction` and :code:`pressure_hull_incident` are the :code:`diffraction_force` and the :code:`Froude_Krylov_force`.
      Pressure on the lid has no physical meaning and is not stored in the dataset.
 
-   - if the problems were solved with the indirect solver, the dataset includes the variables ``sources_diffraction`` and ``sources_radiation`` (on the hull, with dimension ``hull_face``) and ``sources_lid_diffraction`` and ``sources_lid_radiation`` (on the lid, if any, with dimension ``lid_face``)
+   - if the problems were solved with the indirect solver, the dataset includes the variables ``sources_hull_diffraction`` and ``sources_hull_radiation`` (on the hull, with dimension ``hull_face``) and ``sources_lid_diffraction`` and ``sources_lid_radiation`` (on the lid, if any, with dimension ``lid_face``)
 
-   - with the direct method, the potential is stored instead, as ``potential_diffraction``, ``potential_radiation``, ``potential_lid_diffraction`` and ``potential_lid_radiation``. Results of the direct and indirect methods solved with ``keep_details=True`` cannot be assembled in the same dataset (they can with ``keep_details=False``).
+   - with the direct method, the potential is stored instead, as ``potential_hull_diffraction``, ``potential_hull_radiation``, ``potential_lid_diffraction`` and ``potential_lid_radiation``. Results of the direct and indirect methods solved with ``keep_details=True`` cannot be assembled in the same dataset (they can with ``keep_details=False``).
 
 Keeping these details increases the memory usage of the dataset, so this
 option is disabled by default.

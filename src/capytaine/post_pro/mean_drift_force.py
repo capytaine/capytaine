@@ -204,7 +204,7 @@ def compute_near_field_mean_drift_force(
     dataset : xarray Dataset
         The dataset of the diffraction and radiation results, for all the wave frequencies
         and wave directions of interest, with the source distributions on the body
-        (``sources_diffraction``, ``sources_radiation``, and on the lid if any).
+        (``sources_hull_diffraction``, ``sources_hull_radiation``, and on the lid if any).
     body : FloatingBody or Multibody
         The body of the dataset.
     rao : xarray DataArray
@@ -357,7 +357,7 @@ def _check_inputs_for_near_field(dataset, body, solver):
     if dataset.attrs.get("method") == "direct":
         raise ValueError("The near field mean drift force needs the source distributions of the indirect method, "
                          "but the dataset has been computed with the direct method.")
-    missing = [name for name in ["sources_diffraction", "sources_radiation"] if name not in dataset]
+    missing = [name for name in ["sources_hull_diffraction", "sources_hull_radiation"] if name not in dataset]
     if body.lid_mesh is not None:
         missing += [name for name in ["sources_lid_diffraction", "sources_lid_radiation"] if name not in dataset]
     if len(missing) > 0:
@@ -455,7 +455,7 @@ def _align_coordinates(motion_amplitude, dataset, body):
 def _sources_on_mesh_including_lid(dataset, kind, leading_dim, body):
     """Source distributions `sources_{kind}` of the dataset (and `sources_lid_{kind}`), on all the faces of
     `body.mesh_including_lid`, as an array of shape (nb_{leading_dim}, nb_faces_including_lid)."""
-    hull = dataset[f"sources_{kind}"].transpose(leading_dim, "hull_face").values
+    hull = dataset[f"sources_hull_{kind}"].transpose(leading_dim, "hull_face").values
     if body.lid_mesh is None:
         return hull
     sources = np.empty((hull.shape[0], body.mesh_including_lid.nb_faces), dtype=complex)
