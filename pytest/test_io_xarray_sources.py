@@ -21,8 +21,8 @@ import capytaine_test_helpers as helpers
 
 from capytaine.io.xarray import separate_complex_values, merge_complex_values, save_dataset_as_netcdf
 
-SOURCES = ["sources_diffraction", "sources_radiation", "sources_lid_diffraction", "sources_lid_radiation"]
-POTENTIALS = ["potential_diffraction", "potential_radiation", "potential_lid_diffraction", "potential_lid_radiation"]
+SOURCES = ["sources_hull_diffraction", "sources_hull_radiation", "sources_lid_diffraction", "sources_lid_radiation"]
+POTENTIALS = ["potential_hull_diffraction", "potential_hull_radiation", "potential_lid_diffraction", "potential_lid_radiation"]
 POINTS = np.array([[0.3, 0.2, -1.5], [2.0, 1.0, -0.5], [-1.0, 3.0, -2.0]])
 
 
@@ -50,7 +50,7 @@ def _check_roundtrip_of_velocity(dataset, body, solver, lid):
         for beta in dataset.wave_direction.values:
             sources = _all_face_values(
                 body,
-                dataset.sources_diffraction.sel(omega=omega, wave_direction=beta).values,
+                dataset.sources_hull_diffraction.sel(omega=omega, wave_direction=beta).values,
                 dataset.sources_lid_diffraction.sel(omega=omega, wave_direction=beta).values if lid else None,
             )
             problem = cpt.DiffractionProblem(body=body, omega=omega, wave_direction=beta)
@@ -60,7 +60,7 @@ def _check_roundtrip_of_velocity(dataset, body, solver, lid):
         for dof in dataset.radiating_dof.values:
             sources = _all_face_values(
                 body,
-                dataset.sources_radiation.sel(omega=omega, radiating_dof=dof).values,
+                dataset.sources_hull_radiation.sel(omega=omega, radiating_dof=dof).values,
                 dataset.sources_lid_radiation.sel(omega=omega, radiating_dof=dof).values if lid else None,
             )
             problem = cpt.RadiationProblem(body=body, omega=omega, radiating_dof=dof)
@@ -72,10 +72,10 @@ def _check_roundtrip_of_velocity(dataset, body, solver, lid):
 def test_sources_sizes_without_lid():
     body = _body(lid=False)
     dataset = helpers.solver().fill_dataset(_test_matrix(), body, keep_details=True, hydrostatics=False)
-    assert dataset.sources_diffraction.dims == ("omega", "wave_direction", "hull_face")
-    assert dataset.sources_radiation.dims == ("omega", "radiating_dof", "hull_face")
-    assert dataset.sources_diffraction.sizes["hull_face"] == body.mesh.nb_faces
-    assert dataset.sources_radiation.sizes["hull_face"] == body.mesh.nb_faces
+    assert dataset.sources_hull_diffraction.dims == ("omega", "wave_direction", "hull_face")
+    assert dataset.sources_hull_radiation.dims == ("omega", "radiating_dof", "hull_face")
+    assert dataset.sources_hull_diffraction.sizes["hull_face"] == body.mesh.nb_faces
+    assert dataset.sources_hull_radiation.sizes["hull_face"] == body.mesh.nb_faces
     assert "sources_lid_diffraction" not in dataset
     assert "sources_lid_radiation" not in dataset
     for var in POTENTIALS:
@@ -85,8 +85,8 @@ def test_sources_sizes_without_lid():
 def test_sources_sizes_with_lid():
     body = _body(lid=True)
     dataset = helpers.solver().fill_dataset(_test_matrix(), body, keep_details=True, hydrostatics=False)
-    assert dataset.sources_diffraction.sizes["hull_face"] == body.mesh.nb_faces
-    assert dataset.sources_radiation.sizes["hull_face"] == body.mesh.nb_faces
+    assert dataset.sources_hull_diffraction.sizes["hull_face"] == body.mesh.nb_faces
+    assert dataset.sources_hull_radiation.sizes["hull_face"] == body.mesh.nb_faces
     assert dataset.sources_lid_diffraction.dims == ("omega", "wave_direction", "lid_face")
     assert dataset.sources_lid_radiation.dims == ("omega", "radiating_dof", "lid_face")
     assert dataset.sources_lid_diffraction.sizes["lid_face"] == body.lid_mesh.nb_faces
@@ -103,8 +103,8 @@ def test_sources_squeezed_optional_dims():
     body = _body(lid=False)
     test_matrix = xr.Dataset(coords={'omega': [1.0], 'wave_direction': [0.0], 'radiating_dof': ['Heave']})
     dataset = helpers.solver().fill_dataset(test_matrix, body, keep_details=True, hydrostatics=False)
-    assert set(dataset.sources_diffraction.dims) == {"omega", "wave_direction", "hull_face"}
-    assert set(dataset.sources_radiation.dims) == {"omega", "radiating_dof", "hull_face"}
+    assert set(dataset.sources_hull_diffraction.dims) == {"omega", "wave_direction", "hull_face"}
+    assert set(dataset.sources_hull_radiation.dims) == {"omega", "radiating_dof", "hull_face"}
 
 
 def test_sources_roundtrip_without_lid():
@@ -147,16 +147,16 @@ def test_direct_method_stores_potential_not_sources():
     dataset = solver.fill_dataset(test_matrix, body, keep_details=True, hydrostatics=False)
     for var in SOURCES:
         assert var not in dataset
-    assert dataset.potential_diffraction.dims == ("omega", "wave_direction", "hull_face")
-    assert dataset.potential_radiation.dims == ("omega", "radiating_dof", "hull_face")
+    assert dataset.potential_hull_diffraction.dims == ("omega", "wave_direction", "hull_face")
+    assert dataset.potential_hull_radiation.dims == ("omega", "radiating_dof", "hull_face")
     assert dataset.potential_lid_diffraction.dims == ("omega", "wave_direction", "lid_face")
     assert dataset.potential_lid_radiation.dims == ("omega", "radiating_dof", "lid_face")
-    assert dataset.potential_radiation.sizes["hull_face"] == body.mesh.nb_faces
+    assert dataset.potential_hull_radiation.sizes["hull_face"] == body.mesh.nb_faces
     assert dataset.potential_lid_radiation.sizes["lid_face"] == body.lid_mesh.nb_faces
 
     for omega in test_matrix.omega.values:
         res = solver.solve(cpt.RadiationProblem(body=body, omega=omega, radiating_dof="Surge"), keep_details=True)
-        assert np.allclose(dataset.potential_radiation.sel(omega=omega, radiating_dof="Surge").values,
+        assert np.allclose(dataset.potential_hull_radiation.sel(omega=omega, radiating_dof="Surge").values,
                            res.potential[body.hull_mask])
         assert np.allclose(dataset.potential_lid_radiation.sel(omega=omega, radiating_dof="Surge").values,
                            res.potential[~body.hull_mask])
@@ -166,7 +166,7 @@ def test_direct_method_potential_without_lid():
     body = _body(lid=False)
     test_matrix = xr.Dataset(coords={'omega': [1.0], 'wave_direction': [0.0], 'radiating_dof': ['Heave']})
     dataset = helpers.solver(method="direct").fill_dataset(test_matrix, body, keep_details=True, hydrostatics=False)
-    assert "potential_diffraction" in dataset and "potential_radiation" in dataset
+    assert "potential_hull_diffraction" in dataset and "potential_hull_radiation" in dataset
     assert "potential_lid_diffraction" not in dataset
     assert "potential_lid_radiation" not in dataset
 

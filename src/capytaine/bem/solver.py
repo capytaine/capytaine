@@ -406,7 +406,7 @@ class BEMSolver:
             if True, keep the sources, potential and pressure distributions computed for each
             problem. The pressure on the hull is then included in the returned dataset as
             ``pressure_hull_diffraction``, ``pressure_hull_incident`` and ``pressure_hull_radiation``.
-            The sources (indirect method) are also included as ``sources_diffraction``, ``sources_radiation``
+            The sources (indirect method) are also included as ``sources_hull_diffraction``, ``sources_hull_radiation``
             (and ``sources_lid_diffraction``, ``sources_lid_radiation`` on the lid, if any).
             With the direct method, the potential is included instead
             (``potential_diffraction``, ``potential_radiation`` and the same on the lid).

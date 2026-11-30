@@ -37,7 +37,7 @@ test_matrix = xr.Dataset(
 # Default values are used.
 
 # Solve all radiation problems
-solver = cpt.BEMSolver()
+solver = cpt.BEMSolver(method="direct")
 dataset = solver.fill_dataset(test_matrix, body.immersed_part(), hydrostatics=True, keep_details=True)
 
 
