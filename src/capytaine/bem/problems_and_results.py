@@ -197,7 +197,7 @@ class LinearPotentialFlowProblem:
             )
 
         if self.water_depth < 0.0:
-            raise ValueError("`water_depth` should be strictly positive (provided water depth: {self.water_depth}).")
+            raise ValueError(f"`water_depth` should be strictly positive (provided water depth: {self.water_depth}).")
 
         if float(self.omega) in {0, np.inf}:
             if self.forward_speed != 0.0:
