@@ -17,6 +17,15 @@ For older changelogs, see:
    :backlinks: none
 
 -------------------------------
+New in version 3.2 (2026-??-??)
+-------------------------------
+
+Bug fixes
+~~~~~~~~~
+
+* Fix :func:`~capytaine.io.wamit.export_to_wamit` writing the transpose of the added mass and radiation damping matrices in the ``.1`` file: the ``I`` column is now the influenced dof and the ``J`` column the radiating dof, as in WAMIT. These matrices are symmetric in theory, so for a solver output the error was limited to their small numerical asymmetry. (:issue:`1006`)
+
+-------------------------------
 New in version 3.1 (2026-11-30)
 -------------------------------
 
