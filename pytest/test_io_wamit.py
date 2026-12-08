@@ -165,6 +165,29 @@ def test_export_wamit_omega_inf(full_dataset, tmpdir):
     ), f"Expected {expected_lines} data lines, found {len(data_lines)}."
 
 
+def test_export_wamit_1_index_order(tmp_path):
+    """In the .1 file, I is the influenced dof (force) and J the radiating dof (motion), as in WAMIT.
+    An asymmetric matrix detects a transposition."""
+    body = helpers.small_sphere_body("rigid")
+    test_matrix = xr.Dataset({"omega": [0.0, 1.0, np.inf], "radiating_dof": list(body.dofs), "rho": [1025.0]})
+    dataset = helpers.solver().fill_dataset(test_matrix, body)
+    asym = np.array([[100.0*(i+1) + (j+1) for j in range(6)] for i in range(6)])  # [influenced, radiating]
+    dofs = ["Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"]
+    for var in ("added_mass", "radiation_damping"):
+        template = dataset[var].sel(influenced_dof=dofs, radiating_dof=dofs).transpose("omega", "influenced_dof", "radiating_dof")
+        dataset[var] = template.copy(data=np.broadcast_to(asym, template.shape).copy())
+    export_to_wamit(dataset, problem_name=str(tmp_path / "asym"), exports=("1",))
+    rho = 1025.0
+    with open(tmp_path / "asym.1") as f:
+        for line in f:
+            per, i, j, *values = line.split()
+            i, j = int(i), int(j)
+            assert np.isclose(float(values[0]), asym[i-1, j-1]/rho, rtol=1e-5), (per, i, j)
+            if float(per) > 0:
+                omega = 2*np.pi/float(per)
+                assert np.isclose(float(values[1]), asym[i-1, j-1]/(omega*rho), rtol=1e-5), (per, i, j)
+
+
 def test_export_wamit_hydrostatic(full_dataset, tmpdir):
     """
     Test a simulation with multiple classic omega values, export hydrostatics to WAMIT, and check the .hst file:

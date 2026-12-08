@@ -218,8 +218,12 @@ def export_wamit_1(
         PER     I     J     Aij [Bij]
 
     Special handling:
-        - For PER = -1 (omega = inf), only Aij is written.
-        - For PER = 0  (omega = 0), only Aij is written.
+        - For PER = -1 (omega = 0), only Aij is written.
+        - For PER = 0  (omega = inf), only Aij is written.
+
+    Indices follow the WAMIT convention: I is the influenced dof (the force or
+    moment component) and J is the radiating dof (the motion), that is
+    A[I, J] = added_mass(influenced_dof=I, radiating_dof=J).
 
     Parameters
     ----------
@@ -260,7 +264,7 @@ def export_wamit_1(
     for omega, freq_val, period in zip(omegas, freq_vals, period_vals):
         for dof_i in dofs:
             for dof_j in dofs:
-                j_dof, i_dof, k = get_dof_index_and_k(dof_i, dof_j)
+                i_dof, j_dof, k = get_dof_index_and_k(dof_i, dof_j)
                 A = added_mass.sel(
                     {
                         freq_key: freq_val,
