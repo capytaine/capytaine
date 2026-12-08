@@ -91,8 +91,8 @@ corresponding to the rigid-body dof.
 .. warning::
    Currently, the detection of a rigid-body degree of freedom to use the exact
    analytical expression is not very robust. Changing the name of the dof or
-   combining several rigid bodies usually makes Capytaine use the approximate
-   method for generalize dofs instead.
+   using :code:`Multibody.as_FloatingBody` (see :ref:`hydrostatics_multiple_bodies` below)
+   usually makes Capytaine use the approximate method for generalize dofs instead.
    This is planned to be fixed in a later release of Capytaine.
 
 
@@ -171,3 +171,26 @@ The best practice is usually to use another dedicated method or tool that is awa
 When providing a matrix computed externally, it is recommended to wrap it in a :code:`xarray.DataArray` with dof names as labels, for consistency with the data computed with Capytaine::
 
     elastic_sphere.inertia_matrix = elastic_sphere.add_dofs_labels_to_matrix(np.array([[1000.0]]))
+
+
+.. _hydrostatics_multiple_bodies:
+
+Multiple bodies
+---------------
+
+For a :class:`~capytaine.bodies.multibodies.Multibody` made of disjoint bodies,
+each with its own dofs, the hydrostatic stiffness and the rigid-body inertia
+matrix are computed body by body with the exact rigid-body formulas (including
+for non-neutrally buoyant rigid bodies), and assembled in a block-diagonal
+matrix: the result is the same as computing the hydrostatics of each
+:code:`FloatingBody` separately and concatenating them.
+Global dofs moving several bodies at once (e.g. articulated bodies with both
+the rigid-body motion of each body and a rigid-body motion of the whole
+system) are not yet supported by :code:`Multibody`. They can be defined on
+:code:`multibody.as_FloatingBody`, on which the hydrostatics can be computed,
+but all the dofs of the component bodies are then treated as generalized dofs:
+the hydrostatic stiffness uses the approximate formula above (without the
+contribution of the mass of the bodies) and the inertia coefficients of these
+dofs are :code:`NaN`.
+For such systems, it is recommended to provide the hydrostatic stiffness and
+inertia matrices computed externally, as described above.

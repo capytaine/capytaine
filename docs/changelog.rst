@@ -23,6 +23,8 @@ New in version 3.2 (2026-??-??)
 Bug fixes
 ~~~~~~~~~
 
+* Fix :func:`~capytaine.io.wamit.export_to_wamit` writing the transpose of the added mass and radiation damping matrices in the ``.1`` file: the ``I`` column is now the influenced dof and the ``J`` column the radiating dof, as in WAMIT. These matrices are symmetric in theory, so for a solver output the error was limited to their small numerical asymmetry. (:issue:`1006`)
+
 * :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
 
 -------------------------------

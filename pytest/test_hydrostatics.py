@@ -20,6 +20,7 @@ import pytest
 
 import numpy as np
 import xarray as xr
+from scipy.linalg import block_diag
 import capytaine as cpt
 import capytaine_test_helpers as helpers
 
@@ -315,6 +316,32 @@ def test_joining_stiffness_when_joining_bodies():
     b.hydrostatic_stiffness = b.add_dofs_labels_to_matrix(np.random.rand(6, 6))
     both = a + b
     assert both.hydrostatic_stiffness.shape == (7, 7)
+
+def test_hydrostatics_of_multibody_of_disjoint_bodies():
+    # For disjoint bodies, the hydrostatics of the Multibody are the concatenation of the hydrostatics of each body.
+    a, b, c = several_bodies()  # Bodies with different sets of dofs
+    c.mass = 0.8*c.disp_mass()  # One body is not neutrally buoyant
+    bodies = (a, b, c)
+    multi = cpt.Multibody(bodies)
+
+    ref_stiffness = block_diag(*[body.compute_hydrostatic_stiffness().values for body in bodies])
+    ref_inertia = block_diag(*[body.compute_rigid_body_inertia().values for body in bodies])
+
+    stiffness = multi.compute_hydrostatic_stiffness()
+    inertia = multi.compute_rigid_body_inertia()
+    for matrix in (stiffness, inertia):
+        assert list(matrix.influenced_dof.values) == list(multi.dofs)
+        assert list(matrix.radiating_dof.values) == list(multi.dofs)
+    np.testing.assert_allclose(stiffness.values, ref_stiffness)
+    np.testing.assert_allclose(inertia.values, ref_inertia)
+
+    ds = compute_hydrostatics_dataset(multi)
+    np.testing.assert_allclose(ds["hydrostatic_stiffness"].values, ref_stiffness)
+    np.testing.assert_allclose(ds["inertia_matrix"].values, ref_inertia)
+
+    for body in bodies:
+        np.testing.assert_allclose(multi.center_of_mass[body.name], body.center_of_mass)
+        np.testing.assert_allclose(multi.center_of_buoyancy[body.name], body.center_of_buoyancy)
 
 ######################################################################
 

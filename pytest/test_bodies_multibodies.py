@@ -62,66 +62,6 @@ def test_multibody_resolution():
     ref_res = solver.solve(cpt.RadiationProblem(body=multi.as_FloatingBody, omega=1.0, radiating_dof="body_1__Heave"))
     assert all(np.isclose(ref_res.forces[k], res.forces[k]) for k in multi.dofs)
 
-def test_multibody_hydrostatics():
-    body_1 = cpt.FloatingBody(
-            mesh=cpt.mesh_sphere(center=(0, 0, 0)).immersed_part(),
-            dofs=cpt.rigid_body_dofs(rotation_center=(0, 0, 0)),
-            center_of_mass=(0, 0, 0),
-            mass=1000.0,
-            name="body_1",
-            )
-    body_2 = cpt.FloatingBody(
-            mesh=cpt.mesh_sphere(center=(2, 0, 0)).immersed_part(),
-            dofs=cpt.rigid_body_dofs(rotation_center=(2, 0, 0)),
-            center_of_mass=(2, 0, 0),
-            mass=1000.0,
-            name="body_2",
-            )
-    multi = Multibody(
-            [body_1, body_2],
-            # own_dofs={
-            #     "Heave": np.array([[0.0, 0.0, 1.0] for _ in range(body_1.mesh.nb_faces + body_2.mesh.nb_faces)])
-            #     }
-            )
-    assert np.allclose(multi.center_of_mass['body_1'], body_1.center_of_mass)
-    assert np.allclose(multi.center_of_mass['body_2'], body_2.center_of_mass)
-    assert np.allclose(multi.center_of_buoyancy['body_1'], body_1.center_of_buoyancy)
-    assert np.allclose(multi.center_of_buoyancy['body_2'], body_2.center_of_buoyancy)
-
-def test_hydrostatic_stiffness():
-    body_1 = cpt.FloatingBody(
-            mesh=cpt.mesh_parallelepiped(center=(0, 0, 0)).immersed_part(),
-            dofs=cpt.rigid_body_dofs(rotation_center=(0, 0, 0)),
-            center_of_mass=(0, 0, 0),
-            mass=1000.0,
-            name="body_1",
-            )
-    body_2 = cpt.FloatingBody(
-            mesh=cpt.mesh_parallelepiped(center=(2, 0, 0)).immersed_part(),
-            dofs=cpt.rigid_body_dofs(rotation_center=(2, 0, 0)),
-            center_of_mass=(2, 0, 0),
-            mass=1000.0,
-            name="body_2",
-            )
-    multi = Multibody(
-            [body_1, body_2],
-            # own_dofs={
-            #     "Heave": np.array([[0.0, 0.0, 1.0] for _ in range(body_1.mesh.nb_faces + body_2.mesh.nb_faces)])
-            #     }
-            )
-    h = multi.compute_hydrostatic_stiffness()
-    assert np.allclose(h.values[:6, :6], body_1.compute_hydrostatic_stiffness().values)
-    assert np.allclose(h.values[6:, 6:], body_2.compute_hydrostatic_stiffness().values)
-    assert np.allclose(h.values[6:, :6], 0.0)
-    assert np.allclose(h.values[:6, 6:], 0.0)
-
-    m = multi.compute_rigid_body_inertia()
-    assert np.allclose(m.values[:6, :6], body_1.compute_rigid_body_inertia().values)
-    assert np.allclose(m.values[6:, 6:], body_2.compute_rigid_body_inertia().values)
-    assert np.allclose(m.values[6:, :6], 0.0)
-    assert np.allclose(m.values[:6, 6:], 0.0)
-
-
 def test_assemble_regular_array():
     body = cpt.FloatingBody(mesh=cpt.mesh_sphere())
     body.add_all_rigid_body_dofs()
@@ -302,28 +242,44 @@ def test_merge_multibody_to_add_dofs(caplog):
     assert set(both.dofs) == {'Surge', 'body_1__Heave', 'body_2__Heave'}
     assert 'rotation_center' not in caplog.text  # There should be no warning about missing rotation centers
 
-def test_hydrostatics_with_global_dofs():
+def articulated_bodies():
+    """Two rigid bodies with their own rigid-body dofs, and a global dof moving both of them."""
     mesh_1 = cpt.mesh_sphere(radius=1.0, center=(0, 0, 0), resolution=(4, 4))
     sphere = cpt.FloatingBody(
         mesh=mesh_1,
         lid_mesh=mesh_1.generate_lid(),
-        dofs=cpt.rigid_body_dofs(only=["Heave"], rotation_center=(0, 0, 0)),
-        center_of_mass=(0, 0, 0),
+        dofs=cpt.rigid_body_dofs(rotation_center=(0, 0, 0)),
+        center_of_mass=(0, 0, -0.2),
         name="sphere_1",
     )
     mesh_2 = cpt.mesh_sphere(radius=0.5, center=(-2, -3, 0), resolution=(4, 4))
     other_sphere = cpt.FloatingBody(
         mesh=mesh_2,
         lid_mesh=mesh_2.generate_lid(),
-        dofs=cpt.rigid_body_dofs(only=["Heave"], rotation_center=(-2, -3, 0)),
-        center_of_mass=(-2, -3, 0),
+        dofs=cpt.rigid_body_dofs(rotation_center=(-2, -3, 0)),
+        center_of_mass=(-2, -3, -0.1),
         name="sphere_2",
     )
-    all_bodies = (sphere + other_sphere).as_FloatingBody  # Global dofs not yet available otherwise
-    all_bodies.center_of_mass = (-1, -1, 0)
+    multi = Multibody([sphere, other_sphere])
+    all_bodies = multi.as_FloatingBody  # Global dofs are not yet available on Multibody
+    all_bodies.center_of_mass = (-1, -1, 0)  # Needed for the global dof
     all_bodies.add_translation_dof(name="Surge")
-    all_bodies.compute_rigid_body_inertia()
-    all_bodies.compute_hydrostatic_stiffness()
+    return multi, all_bodies
+
+def test_hydrostatics_of_articulated_bodies_can_be_computed():
+    _, all_bodies = articulated_bodies()
+    assert all_bodies.compute_rigid_body_inertia().shape == (13, 13)
+    assert all_bodies.compute_hydrostatic_stiffness().shape == (13, 13)
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="Multibody.as_FloatingBody uses the generalized dof formulas, "
+                                                       "which do not recover the exact rigid-body values. "
+                                                       "To be fixed by supporting global dofs in Multibody.")
+@pytest.mark.parametrize("method", ["compute_hydrostatic_stiffness", "compute_rigid_body_inertia"])
+def test_hydrostatics_of_articulated_bodies_values(method):
+    multi, all_bodies = articulated_bodies()
+    local_dofs = list(multi.dofs)
+    computed = getattr(all_bodies, method)().sel(influenced_dof=local_dofs, radiating_dof=local_dofs)
+    np.testing.assert_allclose(computed.values, getattr(multi, method)().values)
 
 
 def test_immersed_part_of_multibody_forwards_its_arguments():
