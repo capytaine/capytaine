@@ -132,3 +132,55 @@ def test_kochin_mesh_lid():
     H_without_lid = cpt.post_pro.compute_kochin(res_without_lid, theta)
     H_with_lid = cpt.post_pro.compute_kochin(res_with_lid, theta)
     assert np.isclose(H_without_lid, H_with_lid, atol=1e-05)
+
+
+@pytest.mark.parametrize("wavenumber", [0.0, np.inf])
+def test_kochin_zero_and_infinite_frequency_raises(wavenumber):
+    from capytaine.post_pro.kochin import compute_kochin
+    body = helpers.small_sphere_body(["Heave"])
+    pb = cpt.RadiationProblem(body=body, wavenumber=wavenumber, radiating_dof="Heave")
+    res = helpers.solver().solve(pb, keep_details=True)
+    with pytest.raises(ValueError, match="zero or infinite frequency"):
+        compute_kochin(res, np.linspace(0.0, np.pi, 3))
+
+
+def test_kochin_in_fill_dataset_with_zero_and_infinite_frequency(caplog):
+    body = helpers.small_sphere_body(["Heave"])
+    test_matrix = xr.Dataset(coords={
+        "wavenumber": [0.0, 1.0, np.inf],
+        "radiating_dof": ["Heave"],
+        "theta": np.linspace(0.0, np.pi, 3),
+    })
+    with caplog.at_level("WARNING"):
+        ds = helpers.solver().fill_dataset(test_matrix, body)
+    assert "Kochin function could not be computed for 2 result(s)" in caplog.text
+    kochin = ds["kochin_radiation"]
+    assert np.all(np.isnan(kochin.sel(wavenumber=0.0).values))
+    assert np.all(np.isnan(kochin.sel(wavenumber=np.inf).values))
+    assert not np.any(np.isnan(kochin.sel(wavenumber=1.0).values))
+
+
+def test_kochin_array_with_failed_resolutions(caplog):
+    body = helpers.small_sphere_body(["Heave"])
+    pbs = [cpt.RadiationProblem(body=body, wavenumber=k, radiating_dof="Heave") for k in (1.0, 2.0)]
+    pbs += [cpt.DiffractionProblem(body=body, wavenumber=k, wave_direction=0.0) for k in (1.0, 2.0)]
+    results = helpers.broken_bem_solver().solve_all(pbs, keep_details=True)  # Fails for wavenumber 1.0
+    with caplog.at_level("WARNING"):
+        kds = kochin_data_array(results, np.linspace(0.0, np.pi, 3))
+    assert "Kochin function could not be computed for 2 result(s)" in caplog.text
+    for var in ("kochin_radiation", "kochin_diffraction"):
+        assert np.all(np.isnan(kds[var].sel(wavenumber=1.0).values))
+        assert not np.any(np.isnan(kds[var].sel(wavenumber=2.0).values))
+
+
+def test_kochin_array_without_sources(caplog):
+    body = helpers.small_sphere_body(["Heave"])
+    pbs = [cpt.RadiationProblem(body=body, wavenumber=k, radiating_dof="Heave") for k in (1.0, 2.0)]
+    results = helpers.solver().solve_all(pbs, keep_details=False)
+    with caplog.at_level("WARNING"):
+        kds = kochin_data_array(results, np.linspace(0.0, np.pi, 3))
+    kochin_warnings = [r for r in caplog.records if "Kochin function could not be computed" in r.message]
+    assert len(kochin_warnings) == 1
+    assert "for 2 result(s)" in kochin_warnings[0].message
+    assert "cannot been found" in kochin_warnings[0].message
+    assert np.all(np.isnan(kds["kochin_radiation"].values))

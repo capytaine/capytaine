@@ -35,7 +35,7 @@ from capytaine.bodies.multibodies import Multibody
 from capytaine.bodies.dofs import AbstractDof
 from capytaine.bem.problems_and_results import (
     LinearPotentialFlowProblem, DiffractionProblem, RadiationProblem,
-    LinearPotentialFlowResult, _default_parameters)
+    LinearPotentialFlowResult, DiffractionResult, RadiationResult, _default_parameters)
 from capytaine.bem.airy_waves import airy_waves_pressure
 from capytaine.post_pro.kochin import compute_kochin
 from capytaine.io.bemio import dataframe_from_bemio
@@ -387,17 +387,35 @@ def kochin_data_array(results: Sequence[LinearPotentialFlowResult],
                       ) -> xr.Dataset:
     """Compute the Kochin function for a list of results and fills a dataset.
 
+    The computation does not stop when the Kochin function of a result cannot
+    be computed (e.g. failed resolution, zero or infinite frequency, sources
+    not stored): NaN is stored instead and a warning is logged.
+
     .. seealso::
         :meth:`~capytaine.post_pro.kochin.compute_kochin`
             The present function is just a wrapper around :code:`compute_kochin`.
     """
+    theta_range = np.asarray(theta_range)
+
+    errors = []
+    def kochin_or_nan(result):
+        try:
+            return compute_kochin(result, theta_range, **kwargs)
+        except Exception as e:
+            errors.append(e)
+            return np.full(theta_range.shape, np.nan + 1j*np.nan)
+
     # TODO: this not very good to mix computation and data manipulation here...
     records = pd.DataFrame([
-        dict(**result.problem._asdict(), theta=theta, kochin=kochin, kind=result.__class__.__name__)
+        dict(**result.problem._asdict(), theta=theta, kochin=kochin,
+             kind="DiffractionResult" if isinstance(result, DiffractionResult) else "RadiationResult")
         for result in results
-        for theta, kochin in zip(theta_range.data,
-                                 compute_kochin(result, theta_range, **kwargs))
+        for theta, kochin in zip(theta_range, kochin_or_nan(result))
     ])
+
+    if len(errors) > 0:
+        LOG.warning(f"The Kochin function could not be computed for {len(errors)} result(s) "
+                    f"and has been replaced by NaN. First error: {errors[0]}")
 
     main_freq_type = Counter((res.provided_freq_type for res in results)).most_common(1)[0][0]
 

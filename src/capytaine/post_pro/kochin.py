@@ -39,6 +39,9 @@ def compute_kochin(result, theta, ref_point=(0.0, 0.0)):
     if result.forward_speed != 0.0:
         LOG.warning("Kochin functions with forward speed have never been validated.")
 
+    if float(result.wavenumber) in {0.0, np.inf}:
+        raise ValueError(f"The Kochin function of {result} is not defined for zero or infinite frequency.")
+
     if result.sources is None:
         raise ValueError(f"""The values of the sources of {result} cannot been found.
         They have not been stored by the solver either because the direct method has been used or the option keep_details=True have not been set.

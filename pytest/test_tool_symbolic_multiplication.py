@@ -103,6 +103,27 @@ def test_undefined_case():
     assert np.isnan(float(SymbolicMultiplication("0", np.inf)))
     assert np.isnan(float(SymbolicMultiplication("∞", 0.0)))
 
+def test_array_keeps_dtype():
+    a = SymbolicMultiplication("0", np.array([1.0+1.0j, 2.0], dtype=np.complex64))
+    assert np.asarray(a).dtype == np.complex64
+    assert np.asarray(a, dtype=np.complex128).dtype == np.complex128
+    assert (a + 0).dtype == np.complex64
+
+def test_array_with_copy_false_raises():
+    with pytest.raises(ValueError):
+        SymbolicMultiplication("0", np.ones(3)).__array__(copy=False)
+
+def test_infinity_keeps_sign_and_phase():
+    a = SymbolicMultiplication("∞", np.array([2.0, -1.0, 3.0j, -2.0+1.0j, 0.0, 1.0-0.0j]))
+    np.testing.assert_array_equal(
+        np.asarray(a),
+        np.array([complex(np.inf, np.nan), complex(-np.inf, np.nan), complex(np.nan, np.inf),
+                  complex(-np.inf, np.inf), complex(np.nan, np.nan), complex(np.inf, np.nan)])
+    )
+    np.testing.assert_array_equal(np.asarray(SymbolicMultiplication("∞", np.array([2.0, -1.0, 0.0]))),
+                                  np.array([np.inf, -np.inf, np.nan]))
+    assert float(SymbolicMultiplication("∞", -2.0)) == -np.inf
+
 class _Solver:
     @method_supporting_symbolic_multiplication
     def solve(self, A, x, *, scale=1.0):
