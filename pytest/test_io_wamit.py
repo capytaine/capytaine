@@ -178,13 +178,14 @@ def test_export_wamit_1_index_order(tmp_path):
         dataset[var] = template.copy(data=np.broadcast_to(asym, template.shape).copy())
     export_to_wamit(dataset, problem_name=str(tmp_path / "asym"), exports=("1",))
     rho = 1025.0
-    for line in open(tmp_path / "asym.1"):
-        per, i, j, *values = line.split()
-        i, j = int(i), int(j)
-        assert np.isclose(float(values[0]), asym[i-1, j-1]/rho, rtol=1e-5), (per, i, j)
-        if float(per) > 0:
-            omega = 2*np.pi/float(per)
-            assert np.isclose(float(values[1]), asym[i-1, j-1]/(omega*rho), rtol=1e-5), (per, i, j)
+    with open(tmp_path / "asym.1") ad f:
+        for line in f:
+            per, i, j, *values = line.split()
+            i, j = int(i), int(j)
+            assert np.isclose(float(values[0]), asym[i-1, j-1]/rho, rtol=1e-5), (per, i, j)
+            if float(per) > 0:
+                omega = 2*np.pi/float(per)
+                assert np.isclose(float(values[1]), asym[i-1, j-1]/(omega*rho), rtol=1e-5), (per, i, j)
 
 
 def test_export_wamit_hydrostatic(full_dataset, tmpdir):
