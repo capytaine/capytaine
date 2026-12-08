@@ -143,21 +143,30 @@ class SymbolicMultiplication:
         return hash((self.symbol, self.value))
 
     def _concretize(self):
-        if isinstance(self.value, np.ndarray):
+        if hasattr(self.value, "shape"):  # Array-like
             if self.symbol == "0":
-                return np.zeros_like(self.value)
+                return np.zeros(self.value.shape)
             elif self.symbol == "∞":
-                return np.full_like(self.value, np.inf)
+                return np.full(self.value.shape, np.inf)
+            else:
+                raise NotImplementedError(f"Cannot concretize symbolic array with symbol {self.symbol}")
+        else:  # Float-like
+            if self.symbol == "0":
+                return 0.0 * float(self.value)
+            elif self.symbol == "∞":
+                return np.inf * float(self.value)
+            else:
+                raise NotImplementedError(f"Cannot concretize symbolic float with symbol {self.symbol}")
+
+    def __array__(self):
+        if hasattr(self, "shape"):  # Array-like
+            return self._concretize()
         else:
-            return float(self)
+            return np.array(self._concretize())
 
     def __float__(self):
-        if self.symbol == "0":
-            return 0.0 * float(self.value)
-        elif self.symbol == "∞":
-            return np.inf * float(self.value)
-        else:
-            raise NotImplementedError
+        # If self is array-like, float() will raise TypeError
+        return float(self._concretize())
 
     def reshape(self, *args):
         return SymbolicMultiplication(self.symbol, self.value.reshape(*args))

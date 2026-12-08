@@ -2,7 +2,7 @@ import numpy as np
 import xarray as xr
 import capytaine as cpt
 
-mesh_1 = cpt.load_mesh("./boat_200.mar", file_format="nemoh")
+mesh_1 = cpt.mesh_sphere()
 body_1 = cpt.FloatingBody(
             mesh=mesh_1,
             lid_mesh=mesh_1.generate_lid(faces_max_radius=1.0),  # Adjust to the desired mesh resolution or remove lid entirely
@@ -11,23 +11,20 @@ body_1 = cpt.FloatingBody(
             name="boat_1"  # Required for multiple bodies only
         )
 
-# If you have several rigid bodies, copy the code above to define "body_2", "body_3", etc.
+all_bodies = body_1
 
-all_bodies = body_1  # Replace "body_1" by "body_1 + body_2 + body_3" for multibody problem.
-
-# Set up parameters
 test_matrix = xr.Dataset({
-        "omega": np.linspace(0.1, 1.5, 20),  # Can also specify "freq" (in Hz), "period", "wavelength" or "wavenumber"
+        "omega": [0.0, float("inf")] + list(np.linspace(0.1, 1.5, 2)),
         "wave_direction": np.linspace(0, np.pi, 3),
         "radiating_dof": list(all_bodies.dofs),
         "water_depth": [np.inf],
         "rho": [1025],
         })
 
-# Do the resolution
 solver = cpt.BEMSolver()
-dataset = solver.fill_dataset(test_matrix, all_bodies.immersed_part(), keep_details=False)
-# Change keep_details to True for bigger dataset with pressure and sources on each panels.
+dataset = solver.fill_dataset(test_matrix, all_bodies.immersed_part(), keep_details=True)
+rao = cpt.post_pro.rao(dataset)
+cpt.compute_near_field_mean_drift_force(dataset, all_bodies, rao=rao)
 
 # Export to netcdf file
 cpt.export_dataset("capy_dataset.nc", dataset)
