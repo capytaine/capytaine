@@ -178,7 +178,7 @@ def test_export_wamit_1_index_order(tmp_path):
         dataset[var] = template.copy(data=np.broadcast_to(asym, template.shape).copy())
     export_to_wamit(dataset, problem_name=str(tmp_path / "asym"), exports=("1",))
     rho = 1025.0
-    with open(tmp_path / "asym.1") ad f:
+    with open(tmp_path / "asym.1") as f:
         for line in f:
             per, i, j, *values = line.split()
             i, j = int(i), int(j)
