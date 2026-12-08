@@ -39,6 +39,17 @@ def test_warning_for_deep_water_single_problem(caplog):
     assert "water_depth=500.0" in caplog.text
 
 
+def test_no_warning_for_deep_water_in_inf_freq(caplog):
+    """No warning for a very deep water if wavelength is 0."""
+    body = helpers.small_sphere_body()
+    pb = cpt.RadiationProblem(body=body, wavelength=0.0, water_depth=500.0)
+    solver = helpers.solver()
+    with caplog.at_level("WARNING"):
+        solver.solve(pb)
+    assert "Water depth" not in caplog.text
+    assert "water_depth=500.0" not in caplog.text
+
+
 def test_warning_for_deep_water_multiple_problems(caplog):
     """Test warning for multiple problems with deep water."""
     body = helpers.small_sphere_body()
