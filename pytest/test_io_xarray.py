@@ -344,3 +344,33 @@ def test_remove_complex_values():
 
     complex_dataset = merge_complex_values(real_dataset)
     assert set(original_dataset.dims) == set(complex_dataset.dims)
+
+
+#######################################################################
+#                        save_dataset_as_netcdf                       #
+#######################################################################
+
+@pytest.mark.parametrize("name", ["sphere", "bödy_é"])
+def test_save_single_body_name_as_char_array(tmp_path, name):
+    # A scalar NC_STRING is not read by some third-party tools such as BEMRosetta
+    body = helpers.small_sphere_body("rigid", name=name)
+    test_matrix = xr.Dataset(coords={'omega': [1.0], 'radiating_dof': ['Heave']})
+    dataset = helpers.solver().fill_dataset(test_matrix, body, hydrostatics=False)
+    assert dataset.body.ndim == 0
+    path = tmp_path / "dataset.nc"
+    cpt.io.xarray.save_dataset_as_netcdf(path, dataset)
+    with xr.open_dataset(path, decode_cf=False) as raw:
+        assert raw.body.dtype == "S1" and raw.body.ndim == 1
+    with xr.open_dataset(path) as loaded:
+        assert loaded.body.item() == name
+
+
+def test_save_multibody_names(tmp_path):
+    bodies = [helpers.small_sphere_body("rigid", name=n).translated_x(3*i, name=n) for i, n in enumerate("ab")]
+    multibody = cpt.Multibody(bodies)
+    test_matrix = xr.Dataset(coords={'omega': [1.0], 'radiating_dof': ['a__Heave']})
+    dataset = helpers.solver().fill_dataset(test_matrix, multibody, hydrostatics=False)
+    path = tmp_path / "dataset.nc"
+    cpt.io.xarray.save_dataset_as_netcdf(path, dataset)
+    with xr.open_dataset(path) as loaded:
+        assert list(loaded.body.values) == ["a", "b"]

@@ -17,6 +17,15 @@ For older changelogs, see:
    :backlinks: none
 
 -------------------------------
+New in version 3.2 (2026-??-??)
+-------------------------------
+
+Bug fixes
+~~~~~~~~~
+
+* :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
+
+-------------------------------
 New in version 3.1 (2026-11-30)
 -------------------------------
 
