@@ -945,6 +945,12 @@ def save_dataset_as_netcdf(filename, dataset):
     encoding = {'radiating_dof': {'dtype': 'U'},
                 'influenced_dof': {'dtype': 'U'}}
 
+    # A single body name is a 0-d string, stored by default as a scalar NC_STRING,
+    # which some third-party readers (e.g. BEMRosetta) fail to read.
+    # Store it as a char array instead.
+    if 'body' in ds.variables and ds['body'].ndim == 0:
+        encoding['body'] = {'dtype': 'S1'}
+
     ds.to_netcdf(filename, encoding=encoding)
 
 
