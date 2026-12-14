@@ -64,6 +64,7 @@ def _check_wavelength_and_water_depth(problems):
     LOG.debug("Check wavelength and water depth.")
     def check(pb):
         return ((pb.water_depth < np.inf)
+                and (pb.wavelength != 0.0)
                 and (pb.water_depth > WATER_DEPTH_THRESHOLD_FACTOR*pb.wavelength)
                 and (pb.water_depth > -2*pb.body.mesh.vertices[:, 2].min()))
     filtered_pbs = [pb for pb in problems if check(pb)]
