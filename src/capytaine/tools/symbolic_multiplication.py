@@ -143,26 +143,34 @@ class SymbolicMultiplication:
         return hash((self.symbol, self.value))
 
     def _concretize(self):
-        if hasattr(self.value, "shape"):  # Array-like
-            if self.symbol == "0":
-                return np.zeros(self.value.shape)
-            elif self.symbol == "∞":
-                return np.full(self.value.shape, np.inf)
-            else:
-                raise NotImplementedError(f"Cannot concretize symbolic array with symbol {self.symbol}")
-        else:  # Float-like
-            if self.symbol == "0":
-                return 0.0 * float(self.value)
-            elif self.symbol == "∞":
-                return np.inf * float(self.value)
-            else:
-                raise NotImplementedError(f"Cannot concretize symbolic float with symbol {self.symbol}")
+        """Evaluate the multiplication elementwise, keeping the (floating point or complex) dtype.
 
-    def __array__(self):
-        if hasattr(self, "shape"):  # Array-like
-            return self._concretize()
-        else:
-            return np.array(self._concretize())
+        Infinite results keep the sign of the real and imaginary parts of the value,
+        and undefined products (0×∞ or ∞×0) are NaN, also for the real or imaginary part:
+        for instance ∞×(-2+3j) is -∞+∞j and ∞×3j is NaN+∞j.
+        """
+        value = self.value
+        while isinstance(value, SymbolicMultiplication):
+            # E.g. the pressure is ω × (ω × array): 0×0 = 0 and ∞×∞ = ∞
+            if value.symbol != self.symbol:
+                raise NotImplementedError(f"Cannot concretize nested symbols {self.symbol} and {value.symbol}")
+            value = value.value
+        value = np.asarray(value)
+        if not np.issubdtype(value.dtype, np.inexact):
+            value = value.astype(float)
+        with np.errstate(invalid="ignore"):  # No warning for 0×∞ = NaN
+            if self.symbol == "0":
+                result = value * 0
+            elif self.symbol == "∞":
+                result = value * np.inf
+            else:
+                raise NotImplementedError(f"Cannot concretize symbolic value with symbol {self.symbol}")
+        return result
+
+    def __array__(self, dtype=None, copy=None):
+        if copy is False:
+            raise ValueError("Concretizing a SymbolicMultiplication always makes a copy.")
+        return np.asarray(self._concretize(), dtype=dtype)
 
     def __float__(self):
         # If self is array-like, float() will raise TypeError

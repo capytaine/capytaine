@@ -30,7 +30,7 @@ Bug fixes
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
 
 * Exporting pressure (resp. sources or potential) field in the dataset does not fail when zero or infinite frequency is in the test matrix.
-  Exported values are zero or infinity. The fields :math:`p/\omega` (resp. :math:`\sigma/\omega` or :math:`\phi/\omega`) have a finite value (see also :doc:`post_pro`), but they are still not automatically exported in the dataset. (:issue:`1008`, :pull:`1014`)
+  Exported values are zero or infinity (keeping the sign of the real and imaginary parts). The fields :math:`p/\omega` (resp. :math:`\sigma/\omega` or :math:`\phi/\omega`) have a finite value (see also :doc:`post_pro`), but they are still not automatically exported in the dataset. (:issue:`1008`, :pull:`1014`)
 
 -------------------------------
 New in version 3.1 (2026-11-30)
