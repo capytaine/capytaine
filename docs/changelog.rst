@@ -36,6 +36,8 @@ Bug fixes
   NaN is stored for these results and a warning is logged.
   :func:`~capytaine.post_pro.kochin.compute_kochin` raises a ``ValueError`` for zero and infinite frequencies.
 
+* :func:`~capytaine.post_pro.rao.rao` does not fail with a ``LinAlgError`` when the transfer function is singular for some cases, such as zero frequency for a freely floating body. NaN is returned for these cases and a warning is logged. (:issue:`1009`)
+
 -------------------------------
 New in version 3.1 (2026-11-30)
 -------------------------------
