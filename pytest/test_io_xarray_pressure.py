@@ -109,8 +109,21 @@ def test_keep_details_forced_by_kochin_export():
     assert "pressure_hull_diffraction" in dataset
 
 
+def test_pressure_zero_and_infinite_frequency():
+    sphere = helpers.small_sphere_body(["Heave"], lid=True)
+    solver = helpers.solver()
+    pbs = [cpt.RadiationProblem(body=sphere, wavenumber=0.0, radiating_dof="Heave"),
+           cpt.RadiationProblem(body=sphere, wavenumber=1.0, radiating_dof="Heave"),
+           cpt.RadiationProblem(body=sphere, wavenumber=np.inf, radiating_dof="Heave")]
+    results = solver.solve_all(pbs, keep_details=True)
+    dataset = cpt.assemble_dataset(results)
+    for var in ["pressure_hull_radiation", "sources_hull_radiation", "sources_lid_radiation"]:
+        assert np.allclose(dataset[var].sel(wavenumber=0.0).values, 0.0+0.0j)
+        assert np.allclose(dataset[var].sel(wavenumber=np.inf).values, np.inf+0.0j)
+
+
 #######################################################################
-#                  LinearPotentialFlowResult.pressure_on_hull          #
+#                 LinearPotentialFlowResult.pressure_on_hull          #
 #######################################################################
 
 def test_pressure_on_hull_matches_hull_mask():
