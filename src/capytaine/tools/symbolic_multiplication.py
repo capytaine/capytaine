@@ -143,21 +143,38 @@ class SymbolicMultiplication:
         return hash((self.symbol, self.value))
 
     def _concretize(self):
-        if isinstance(self.value, np.ndarray):
+        """Evaluate the multiplication elementwise, keeping the (floating point or complex) dtype.
+
+        Infinite results keep the sign of the real and imaginary parts of the value,
+        and undefined products (0×∞ or ∞×0) are NaN, also for the real or imaginary part:
+        for instance ∞×(-2+3j) is -∞+∞j and ∞×3j is NaN+∞j.
+        """
+        value = self.value
+        while isinstance(value, SymbolicMultiplication):
+            # E.g. the pressure is ω × (ω × array): 0×0 = 0 and ∞×∞ = ∞
+            if value.symbol != self.symbol:
+                raise NotImplementedError(f"Cannot concretize nested symbols {self.symbol} and {value.symbol}")
+            value = value.value
+        value = np.asarray(value)
+        if not np.issubdtype(value.dtype, np.inexact):
+            value = value.astype(float)
+        with np.errstate(invalid="ignore"):  # No warning for 0×∞ = NaN
             if self.symbol == "0":
-                return np.zeros_like(self.value)
+                result = value * 0
             elif self.symbol == "∞":
-                return np.full_like(self.value, np.inf)
-        else:
-            return float(self)
+                result = value * np.inf
+            else:
+                raise NotImplementedError(f"Cannot concretize symbolic value with symbol {self.symbol}")
+        return result
+
+    def __array__(self, dtype=None, copy=None):
+        if copy is False:
+            raise ValueError("Concretizing a SymbolicMultiplication always makes a copy.")
+        return np.asarray(self._concretize(), dtype=dtype)
 
     def __float__(self):
-        if self.symbol == "0":
-            return 0.0 * float(self.value)
-        elif self.symbol == "∞":
-            return np.inf * float(self.value)
-        else:
-            raise NotImplementedError
+        # If self is array-like, float() will raise TypeError
+        return float(self._concretize())
 
     def reshape(self, *args):
         return SymbolicMultiplication(self.symbol, self.value.reshape(*args))
