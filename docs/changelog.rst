@@ -32,6 +32,10 @@ Bug fixes
 * Exporting pressure (resp. sources or potential) field in the dataset does not fail when zero or infinite frequency is in the test matrix.
   Exported values are zero or infinity (keeping the sign of the real and imaginary parts). The fields :math:`p/\omega^2` (resp. :math:`\sigma/\omega` or :math:`\phi/\omega`) have a finite value (see also :doc:`post_pro` and example B8), but they are still not automatically exported in the dataset. (:issue:`1008`, :pull:`1014`)
 
+* :meth:`~capytaine.bem.solver.BEMSolver.fill_dataset` with a ``theta`` coordinate (and :func:`~capytaine.io.xarray.kochin_data_array`) is not interrupted when the Kochin function cannot be computed for some results (failed resolution, zero or infinite frequency, sources not stored).
+  NaN is stored for these results and a warning is logged.
+  :func:`~capytaine.post_pro.kochin.compute_kochin` raises a ``ValueError`` for zero and infinite frequencies.
+
 -------------------------------
 New in version 3.1 (2026-11-30)
 -------------------------------
