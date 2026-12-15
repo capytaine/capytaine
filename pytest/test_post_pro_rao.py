@@ -154,3 +154,23 @@ def test_asymmetric_matrices():
     H = -omega**2*(M + A) - 1j * omega * B + S
     X_ref = np.linalg.solve(H, Fex)
     assert np.allclose(X_ref, X.values.squeeze())
+
+
+def test_rao_zero_and_infinite_frequency(caplog):
+    # From https://github.com/capytaine/capytaine/issues/1009
+    mesh = helpers.small_sphere_mesh()
+    body = helpers.small_sphere_body(["Surge", "Heave"])
+    body.inertia_matrix = body.add_dofs_labels_to_matrix(mesh.disp_mass() * np.eye(2))
+    # No stiffness in surge: singular transfer function at zero frequency
+    body.hydrostatic_stiffness = body.add_dofs_labels_to_matrix(mesh.disp_mass() * np.diag([0.0, 1.0]))
+    test_matrix = xr.Dataset(coords={
+        'omega': [0.0, 1.0, np.inf],
+        'wave_direction': [0.0, np.pi/2],
+        'radiating_dof': list(body.dofs),
+        })
+    data = helpers.solver().fill_dataset(test_matrix, body, hydrostatics=True)
+    with caplog.at_level("WARNING"):
+        rao = cpt.post_pro.rao(data)
+    assert "The RAO could not be computed for 2 case(s) out of 6" in caplog.text
+    assert np.all(np.isnan(rao.sel(omega=[0.0, np.inf])))
+    assert np.all(np.isfinite(rao.sel(omega=1.0)))

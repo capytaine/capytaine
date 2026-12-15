@@ -22,6 +22,31 @@ from capytaine.post_pro.impedance import rao_transfer_function
 LOG = logging.getLogger(__name__)
 
 
+def _solve_or_nan(H, f):
+    """Solve the stacked linear systems H @ x = f, with NaN for the singular matrices.
+
+    For instance, at zero frequency, the transfer function reduces to the hydrostatic stiffness,
+    which is singular for a freely floating body (no stiffness in surge, sway and yaw).
+    """
+    try:
+        return np.linalg.solve(H, f[..., np.newaxis])[..., 0]
+    except np.linalg.LinAlgError:
+        n = H.shape[-1]
+        H_flat = H.reshape(-1, n, n)
+        f_flat = f.reshape(-1, n)
+        x = np.full(f_flat.shape, np.nan + 1j*np.nan)
+        nb_singular = 0
+        for i in range(len(H_flat)):
+            try:
+                x[i, :] = np.linalg.solve(H_flat[i], f_flat[i])
+            except np.linalg.LinAlgError:
+                nb_singular += 1
+        LOG.warning(f"The RAO could not be computed for {nb_singular} case(s) out of {len(H_flat)}, "
+                    "because the transfer function matrix is singular (e.g. at zero frequency without stiffness in some dofs). "
+                    "The RAO has been replaced by NaN for these cases.")
+        return x.reshape(f.shape)
+
+
 # Naming: does not follow the `compute_<quantity>` scheme of the other post-processing functions.
 # Might be renamed `compute_rao` in the future, keeping `rao` as an alias.
 def rao(dataset, wave_direction=None, dissipation=None, stiffness=None):
@@ -69,6 +94,6 @@ def rao(dataset, wave_direction=None, dissipation=None, stiffness=None):
     # Solve and add coordinates
     rao_dims = [d for d in H.dims if d != 'influenced_dof']
     rao_coords = {c: H.coords[c] for c in H.coords if c != 'influenced_dof'}
-    rao = xr.DataArray(np.linalg.solve(H.values, fex.values[..., np.newaxis])[..., 0], coords=rao_coords, dims=rao_dims)
+    rao = xr.DataArray(_solve_or_nan(H.values, fex.values), coords=rao_coords, dims=rao_dims)
 
     return rao
