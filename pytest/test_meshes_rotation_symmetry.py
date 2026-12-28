@@ -182,6 +182,25 @@ def test_join_with_metadata_defined_on_only_one_mesh(caplog):
         assert 'foo' not in joined.faces_metadata
     assert "metadata have been dropped" in caplog.text
 
+def test_join_with_opposite_axes(caplog):
+    sym = RotationSymmetricMesh(wedge=single_panel(), n=4)
+    mirrored = sym.translated_z(-3.0).mirrored("xOz")
+    assert mirrored.axis != sym.axis
+    sym, mirrored = (m.with_metadata(center=m.faces_centers) for m in (sym, mirrored))
+    joined, masks = sym.join_meshes(mirrored, return_masks=True)
+    assert isinstance(joined, Mesh)  # The symmetry is lost
+    assert "Symmetry will be discarded" in caplog.text
+    # The faces are in the same order as in the original meshes
+    assert np.allclose(joined.faces_centers[masks[0]], sym.faces_centers)
+    assert np.allclose(joined.faces_centers[masks[1]], mirrored.faces_centers)
+    assert np.allclose(joined.faces_metadata["center"], joined.faces_centers)
+
+def test_join_with_same_opposite_axis():
+    mirrored = RotationSymmetricMesh(wedge=single_panel(), n=4).mirrored("xOz")
+    joined = mirrored + mirrored.translated_z(-3.0)
+    assert isinstance(joined, RotationSymmetricMesh)
+    assert joined.axis == mirrored.axis
+
 def test_clipped_symmetric_mesh():
     mesh = single_panel().translated_z(0.25).with_metadata(foo=[1.0])
     sym = RotationSymmetricMesh(wedge=mesh, n=4, faces_metadata={'bar': [2.0, 2.0, 2.0, 2.0]})

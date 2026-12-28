@@ -548,7 +548,9 @@ class RotationSymmetricMesh(AbstractMesh):
         symmetry_warning_detail=""
     ) -> Union[RotationSymmetricMesh, Mesh]:
         if (all(isinstance(m, RotationSymmetricMesh) for m in meshes) and
-            all(m.n == self.n for m in meshes)):
+            all(m.n == self.n for m in meshes) and
+            # With opposite axes, the wedges are not in the same order.
+            all(m.axis == self.axis for m in meshes)):
                 if return_masks:
                     joined_wegdes, wedges_masks = self.wedge.join_meshes(
                         *[m.wedge for m in meshes],

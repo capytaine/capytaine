@@ -27,6 +27,8 @@ Bug fixes
 
 * The hydrostatics of a body with a :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` are not missing anymore from the dataset returned by :meth:`~capytaine.bem.solver.BEMSolver.fill_dataset` and :func:`~capytaine.io.xarray.assemble_dataset`. They were skipped with a warning, because a :class:`~capytaine.bodies.multibodies.Multibody` made of a single such body could not be defined.
 
+* Joining two :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with opposite axes, such as a mesh and a mirrored one, discards the symmetry (with a warning). The metadata of the second mesh were associated with the wrong faces.
+
 * :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
 
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
