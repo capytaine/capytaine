@@ -36,6 +36,9 @@ Bug fixes
   NaN is stored for these results and a warning is logged.
   :func:`~capytaine.post_pro.kochin.compute_kochin` raises a ``ValueError`` for zero and infinite frequencies.
 
+* The waterline of a mesh is made of the edges of the faces lying on the free surface. The diagonal of a warped face with only two opposite vertices on the free surface is not included anymore, and all the edges of a face with more than two vertices on the free surface are found.
+  The mesh is assumed to be clipped at the free surface, as before.
+
 * :func:`~capytaine.post_pro.rao.rao` does not fail with a ``LinAlgError`` when the transfer function is singular for some cases, such as zero frequency for a freely floating body. NaN is returned for these cases and a warning is logged. (:issue:`1009`)
 
 * :func:`~capytaine.post_pro.mean_drift_force.compute_near_field_mean_drift_force` does not fail when zero or infinite frequency (or a non-finite RAO, e.g. from a failed resolution) is in the inputs. NaN is returned for these frequencies and a warning is logged.

@@ -186,19 +186,24 @@ class AbstractMesh(SurfaceIntegralsMixin, ABC):
 
     @cached_property
     def _waterline_edges_and_faces_indices(self):
+        """Edges of the faces with both ends on the free surface (up to a tolerance), and index of the face of each edge.
+
+        The mesh is assumed to be clipped at the free surface.
+        The horizontal faces on the free surface are ignored.
+        A face can have several edges on the waterline, it is then repeated in the indices.
+        """
         epsilon = 1e-6
-        edges_waterline = []
-        waterline_faces_indices = []
-
-        indices_vertices = [v for v in range(self.nb_vertices) if np.abs(self.vertices[v,-1]) <= epsilon]
-        for k in range(self.nb_faces):
-            set_indices = {index for index in self.faces[k,:] if index in indices_vertices}
-            if len(set_indices) == 2:
-                edges_waterline.append(list(set_indices))
-                waterline_faces_indices.append(k)
-
-        # Reshape to keep two dimensions when the mesh has no waterline.
-        return np.array(edges_waterline, dtype=int).reshape(-1, 2), np.array(waterline_faces_indices, dtype=int)
+        faces = np.reshape(self.faces, (-1, 4))  # The reshape is for meshes without faces
+        next_vertices = np.roll(faces, -1, axis=1)
+        is_on_free_surface = np.abs(self.vertices[:, 2]) <= epsilon if self.nb_vertices > 0 else np.zeros(0, dtype=bool)
+        is_waterline_edge = (
+            is_on_free_surface[faces] & is_on_free_surface[next_vertices]
+            & (faces != next_vertices)  # Triangles are stored as quadrilaterals with a repeated vertex
+            & ~np.all(is_on_free_surface[faces], axis=1, keepdims=True)
+        )
+        waterline_faces_indices, i_edge = np.nonzero(is_waterline_edge)
+        edges_waterline = np.stack([faces[waterline_faces_indices, i_edge], next_vertices[waterline_faces_indices, i_edge]], axis=1)
+        return edges_waterline, waterline_faces_indices
 
     @property
     def nb_edges_waterline(self) -> int:

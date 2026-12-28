@@ -43,3 +43,50 @@ def test_waterline_faces_indices():
 def test_waterline_faces_indices_of_submerged_mesh():
     mesh = cpt.mesh_sphere(center=(0, 0, -3)).immersed_part()
     assert mesh.waterline_faces_indices.shape == (0,)
+
+
+def mesh_of_single_face(vertices):
+    return cpt.Mesh(vertices=np.array(vertices, dtype=float), faces=[list(range(len(vertices)))], auto_clean=False, auto_check=False)
+
+
+def test_waterline_ignores_diagonal():
+    # Warped face, touching the free surface at two opposite vertices only
+    mesh = mesh_of_single_face([(0, 0, 0), (1, -1, -0.1), (2, 0, 0), (1, 1, -0.1)])
+    assert mesh.nb_edges_waterline == 0
+
+
+def test_waterline_with_several_edges_in_a_face():
+    # Vertical face with an additional vertex in the middle of its upper side
+    mesh = mesh_of_single_face([(0, 0, 0), (1, 0, 0), (2, 0, 0), (1, 0, -1)])
+    assert [set(edge) for edge in mesh.edges_waterline] == [{0, 1}, {1, 2}]
+    assert list(mesh.waterline_faces_indices) == [0, 0]
+    assert np.isclose(mesh.waterline_integral(np.ones(2)), 2.0)
+    assert np.allclose(np.abs(mesh.waterline_edges_normals), [(0, 1, 0), (0, 1, 0)])
+
+
+@pytest.mark.parametrize("i_first", range(4))
+def test_waterline_of_quad_for_all_orders_of_vertices(i_first):
+    vertices = [(0, 0, 0), (1, 0, 0), (1, 0, -1), (0, 0, -1)]
+    mesh = mesh_of_single_face(vertices[i_first:] + vertices[:i_first])
+    assert np.allclose(mesh.waterline_edges_centers, [(0.5, 0, 0)])
+
+
+@pytest.mark.parametrize("i_first", range(3))
+def test_waterline_of_triangle(i_first):
+    vertices = [(0, 0, 0), (1, 0, 0), (0.5, 0, -1)]
+    mesh = mesh_of_single_face(vertices[i_first:] + vertices[:i_first])
+    assert np.allclose(mesh.waterline_edges_centers, [(0.5, 0, 0)])
+
+
+@pytest.mark.parametrize("vertices", [
+    [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)],
+    [(0, 0, 0), (1, 0, 0), (1, 1, 0)],
+], ids=["quad", "triangle"])
+def test_waterline_ignores_horizontal_faces(vertices):
+    assert mesh_of_single_face(vertices).nb_edges_waterline == 0
+
+
+def test_waterline_of_cylinder_with_cap_on_free_surface():
+    mesh = cpt.mesh_vertical_cylinder(radius=1.0, length=2.0, center=(0, 0, -1), resolution=(2, 8, 2))
+    assert mesh.nb_edges_waterline == 8
+    assert np.allclose(mesh.waterline_edges_normals[:, 2], 0.0)
