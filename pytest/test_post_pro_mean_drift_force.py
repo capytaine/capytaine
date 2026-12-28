@@ -523,3 +523,31 @@ def test_hydrostatic_force_on_moving_body_against_displaced_mesh():
 
     exact = mean_second_order_force(1e-3)
     np.testing.assert_allclose(force.coefficients[2][0, 0], exact, atol=1e-4 * np.max(np.abs(exact)))
+
+
+def dataset_and_rao_with_zero_and_infinite_frequency(**fill_dataset_kwargs):
+    mesh = cpt.mesh_sphere(radius=1.0, resolution=(4, 8)).immersed_part()
+    body = cpt.FloatingBody(mesh=mesh, dofs=cpt.rigid_body_dofs(), center_of_mass=(0, 0, 0))
+    test_matrix = xr.Dataset(coords={
+            'wavenumber': [0.0, 1.0, np.inf], 'wave_direction': [0.0, np.pi/4], 'theta': np.linspace(-0.5, 2*np.pi, 20),
+            'radiating_dof': list(body.dofs)
+        })
+    dataset = helpers.solver().fill_dataset(test_matrix, body, hydrostatics=True, **fill_dataset_kwargs)
+    rao = cpt.post_pro.rao(dataset)
+    return body, dataset, rao
+
+
+def test_far_field_mean_drift_force_with_zero_and_infinite_frequency():
+    _, dataset, rao = dataset_and_rao_with_zero_and_infinite_frequency()
+    mdf = cpt.compute_far_field_mean_drift_force(dataset, rao=rao)["mean_drift_force_far_field"]
+    assert np.all(np.isnan(mdf.sel(wavenumber=[0.0, np.inf])))
+    assert np.all(np.isfinite(mdf.sel(wavenumber=1.0)))
+
+
+def test_near_field_mean_drift_force_with_zero_and_infinite_frequency(caplog):
+    body, dataset, rao = dataset_and_rao_with_zero_and_infinite_frequency(keep_details=True)
+    with caplog.at_level("WARNING"):
+        mdf = cpt.compute_near_field_mean_drift_force(dataset, body, rao=rao, solver=helpers.solver())["mean_drift_force_near_field"]
+    assert "near field mean drift force could not be computed for omega=[0.0, inf]" in caplog.text
+    assert np.all(np.isnan(mdf.sel(wavenumber=[0.0, np.inf])))
+    assert np.all(np.isfinite(mdf.sel(wavenumber=1.0)))

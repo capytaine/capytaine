@@ -38,6 +38,8 @@ Bug fixes
 
 * :func:`~capytaine.post_pro.rao.rao` does not fail with a ``LinAlgError`` when the transfer function is singular for some cases, such as zero frequency for a freely floating body. NaN is returned for these cases and a warning is logged. (:issue:`1009`)
 
+* :func:`~capytaine.post_pro.mean_drift_force.compute_near_field_mean_drift_force` does not fail when zero or infinite frequency (or a non-finite RAO, e.g. from a failed resolution) is in the inputs. NaN is returned for these frequencies and a warning is logged.
+
 -------------------------------
 New in version 3.1 (2026-11-30)
 -------------------------------

@@ -271,12 +271,24 @@ def compute_near_field_mean_drift_force(
     vertical_dofs_motion_waterline = body._dofs_on_waterline()[:, :, 2]  # (nb_dofs, nb_edges_waterline)
     inclination_waterline = np.sqrt(1 - mesh.waterline_edges_normals[:, 2]**2)  # (nb_edges_waterline,)
 
+    nb_dir = motion_amplitude.shape[1]
+    nan_outputs = (np.full((nb_dir, nb_dir, len(body.dofs)), np.nan + 1j*np.nan),
+                   np.full((nb_dir, nb_dir, mesh.nb_faces), np.nan + 1j*np.nan),
+                   np.full((nb_dir, len(mesh.edges_waterline)), np.nan + 1j*np.nan),
+                   np.full((nb_dir, len(mesh.edges_waterline)), np.nan + 1j*np.nan))
+    skipped_omegas = []
+
     outputs_per_freq = []
     for i_freq in range(dataset.sizes[freq_type]):
         # One frequency, all the wave directions at once: the expansions have the wave directions in their orders 1
         # and 2, and the shapes in the comments below are their fields.
         ds_at_freq = dataset.isel({freq_type: i_freq})
         omega = float(ds_at_freq.coords["omega"])
+        if omega in {0.0, np.inf} or not np.all(np.isfinite(motion_amplitude[i_freq, :, :])):
+            # No first-order fields at zero or infinite frequency, nor for a failed resolution (NaN RAO).
+            skipped_omegas.append(omega)
+            outputs_per_freq.append(nan_outputs)
+            continue
         q = Expansion.first_order(motion_amplitude[i_freq, :, :])  # order 1, (nb_dofs,)
         p1_hull, grad_phi1_hull, p1_waterline = _first_order_fields_from_dataset(ds_at_freq, body, mesh, solver, q.coefficients[1])
         grad_p1_hull = 1j * omega * rho * grad_phi1_hull  # order 1, (nb_faces, 3)
@@ -300,6 +312,10 @@ def compute_near_field_mean_drift_force(
                  + body.integrate_pressure_on_waterline(waterline_force_density))
         outputs_per_freq.append((force.coefficients[2], p_displaced.coefficients[2],
                                  strip_pressure.coefficients[1], strip_height.coefficients[1]))
+
+    if len(skipped_omegas) > 0:
+        LOG.warning(f"The near field mean drift force could not be computed for omega={skipped_omegas} "
+                    "(zero or infinite frequency, or non-finite RAO) and has been replaced by NaN.")
 
     return _near_field_output_dataset(rao, freq_type, body, mesh, outputs_per_freq, output_pressure)
 
