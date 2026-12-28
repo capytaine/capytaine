@@ -77,10 +77,12 @@ def compute_faces_centers(vertices, faces):
 
 
 def compute_faces_radii(vertices, faces):
+    """Largest distance between the center of the face and its vertices.
+    (It should not depend on which vertex of the face is the first one.)"""
     centers = compute_faces_centers(vertices, faces)
     distances = []
     for face, center in zip(faces, centers):
-        d = compute_distance_between_points(vertices[face[0]], center)
+        d = max(compute_distance_between_points(vertices[v], center) for v in face)
         distances.append(d)
     return np.array(distances)
 

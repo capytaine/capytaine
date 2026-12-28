@@ -62,6 +62,21 @@ def test_multibody_resolution():
     ref_res = solver.solve(cpt.RadiationProblem(body=multi.as_FloatingBody, omega=1.0, radiating_dof="body_1__Heave"))
     assert all(np.isclose(ref_res.forces[k], res.forces[k]) for k in multi.dofs)
 
+@pytest.mark.parametrize("omega", [1.0, np.inf])
+def test_added_mass_of_mirrored_bodies(omega):
+    # Two bodies mirror images of each other through the plane yOz
+    mesh = helpers.small_sphere_mesh().translated_x(-2.0)
+    a = cpt.FloatingBody(mesh=mesh, dofs=cpt.rigid_body_dofs(rotation_center=(-2.0, 0.0, 0.0)), name="a")
+    b = cpt.FloatingBody(mesh=mesh.mirrored("yOz"), dofs=cpt.rigid_body_dofs(rotation_center=(2.0, 0.0, 0.0)), name="b")
+    both = a + b
+    problems = [cpt.RadiationProblem(body=both, omega=omega, radiating_dof=dof) for dof in both.dofs]
+    results = helpers.solver().solve_all(problems)
+    added_mass = np.array([[res.added_mass[dof] for dof in both.dofs] for res in results], dtype=float)
+    # Exchange the bodies, the translations transform as vectors and the rotations as pseudo-vectors
+    mirror = np.kron([[0.0, 1.0], [1.0, 0.0]], np.diag([-1.0, 1.0, 1.0, 1.0, -1.0, -1.0]))
+    np.testing.assert_allclose(mirror @ added_mass @ mirror.T, added_mass, atol=1e-10 * np.abs(added_mass).max())
+
+
 def test_assemble_regular_array():
     body = cpt.FloatingBody(mesh=cpt.mesh_sphere())
     body.add_all_rigid_body_dofs()

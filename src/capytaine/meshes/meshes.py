@@ -441,7 +441,7 @@ class Mesh(AbstractMesh):
 
     @cached_property
     def faces_radiuses(self) -> np.ndarray:
-        """Radii of each face (circumradius or characteristic size).
+        """Radii of each face (largest distance between the center and the vertices).
 
         Returns
         -------
@@ -559,7 +559,10 @@ class Mesh(AbstractMesh):
             new_vertices[:, 0] *= -1
         else:
             raise ValueError(f"Unsupported value for plane: {plane}")
-        new_faces = [f[::-1] for f in self._faces]  # Invert normals
+        # Reverse the order of the vertices to keep the orientation of the normals.
+        # The first vertex is kept first, such that non-planar quads are split along the same diagonal
+        # when computing their center and area.
+        new_faces = [[f[0], *f[:0:-1]] for f in self._faces]
         if name is None and self.name is not None:
             name = f"mirrored_{self.name}"
         return Mesh(
