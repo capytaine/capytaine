@@ -166,6 +166,22 @@ def test_join_with_metadata():
     assert np.allclose(result.faces_metadata['center'], result.faces_centers[:, 2])
     assert np.allclose(result.faces_metadata['is_ghost'], [False, False, True, True, True, True, True, True])
 
+def test_join_single_mesh():
+    sym = RotationSymmetricMesh(wedge=single_panel(), n=4, faces_metadata={'foo': [1.0, 2.0, 3.0, 4.0]})
+    joined, masks = sym.join_meshes(return_masks=True)
+    assert isinstance(joined, RotationSymmetricMesh)
+    assert np.allclose(joined.faces_centers, sym.faces_centers)
+    assert np.allclose(joined.faces_metadata['foo'], [1.0, 2.0, 3.0, 4.0])
+    assert len(masks) == 1 and np.all(masks[0])
+
+def test_join_with_metadata_defined_on_only_one_mesh(caplog):
+    without = RotationSymmetricMesh(wedge=single_panel(), n=4)
+    with_foo = without.translated_z(3.0).with_metadata(foo=[1.0, 2.0, 3.0, 4.0])
+    for joined in [without + with_foo, with_foo + without]:
+        assert isinstance(joined, RotationSymmetricMesh)
+        assert 'foo' not in joined.faces_metadata
+    assert "metadata have been dropped" in caplog.text
+
 def test_clipped_symmetric_mesh():
     mesh = single_panel().translated_z(0.25).with_metadata(foo=[1.0])
     sym = RotationSymmetricMesh(wedge=mesh, n=4, faces_metadata={'bar': [2.0, 2.0, 2.0, 2.0]})
