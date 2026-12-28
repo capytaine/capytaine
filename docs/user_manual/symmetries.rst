@@ -28,8 +28,8 @@ Four kind of symmetries are supported by Capytaine:
     that the two planes are orthogonal)::
 
         quarter_mesh = cpt.load_mesh(...)
-        half_mesh = cpt.ReflectionSymmetricMesh(half_mesh, plane="yOz")
-        mesh = cpt.ReflectionSymmetricMesh(half_mesh, plane="x0z")
+        half_mesh = cpt.ReflectionSymmetricMesh(quarter_mesh, plane="yOz")
+        mesh = cpt.ReflectionSymmetricMesh(half_mesh, plane="xOz")
 
 * **Rotation symmetry** of a shape repeated by rotation around the :math:`z`-axis any number of times.
 
@@ -50,9 +50,11 @@ Four kind of symmetries are supported by Capytaine:
 
         half_wedge = cpt.load_mesh(...)
         wedge = cpt.ReflectionSymmetricMesh(half_wedge, plane="xOz")
-        mesh = cpt.RotationSymmetricMesh(half=wedge, n=4)
+        mesh = cpt.RotationSymmetricMesh(wedge=wedge, n=4)
 
-    The converse of nesting a ``RotationSymmetricMesh`` into a ``ReflectionSymmetricMesh`` is not currently implemented (but could be in the future).
+    The converse, nesting a ``RotationSymmetricMesh`` into a ``ReflectionSymmetricMesh``, gives correct results,
+    but only the plane symmetry is used to speed up the computation.
+    Prefer the dihedral symmetry above.
 
 
 Manipulating a symmetric mesh

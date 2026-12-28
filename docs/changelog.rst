@@ -31,6 +31,8 @@ Bug fixes
   In particular, the results of the resolution were wrong, without any warning, for a ``ReflectionSymmetricMesh`` whose half is a ``RotationSymmetricMesh``. The other nested symmetries were not affected.
   The connected components of a symmetric mesh made of several separate bodies are also correctly identified, which can change the estimate of the first irregular frequency and the lowest position of the lid.
 
+* Remove an outdated warning about :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with ``n>4`` made of a :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh`: this dihedral symmetry is supported for any ``n``. Fix the examples of nested symmetries in the user manual.
+
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
 
 * Exporting pressure (resp. sources or potential) field in the dataset does not fail when zero or infinite frequency is in the test matrix.

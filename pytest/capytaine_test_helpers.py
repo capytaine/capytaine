@@ -111,6 +111,7 @@ def symmetric_meshes():
         "rotation": RotationSymmetricMesh(wedge=sphere.extract_wedge(n=3), n=3),
         # The sector of 60 degrees above the plane xOz, mirrored and rotated three times.
         "dihedral": RotationSymmetricMesh(wedge=ReflectionSymmetricMesh(half=sphere.extract_wedge(n=6), plane="xOz"), n=3),
+        "dihedral_6": RotationSymmetricMesh(wedge=ReflectionSymmetricMesh(half=sphere.extract_wedge(n=12), plane="xOz"), n=6),
         "reflection_of_rotation": ReflectionSymmetricMesh(half=RotationSymmetricMesh(wedge=sphere.extract_wedge(n=6), n=3), plane="xOz"),
     }
 
