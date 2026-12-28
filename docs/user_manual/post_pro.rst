@@ -90,43 +90,30 @@ hydrostatics, and inertial properties::
 
     import numpy as np
     import xarray as xr
-    from capytaine import BEMSolver
-    from capytaine.bodies.predefined.spheres import Sphere
+    import capytaine as cpt
     from capytaine.post_pro import impedance
 
-    f = np.linspace(0.1, 2.0)
-    omega = 2*np.pi*f
-    rho_water = 1e3
-    r = 1
+    mesh = cpt.mesh_sphere(radius=1.0, resolution=(10, 20)).immersed_part()
+    sphere = cpt.FloatingBody(
+        mesh=mesh,
+        dofs=cpt.rigid_body_dofs(rotation_center=(0, 0, 0)),
+        center_of_mass=mesh.center_of_buoyancy,
+    )
 
-    sphere = Sphere(radius=r, ntheta=3, nphi=12, clip_free_surface=True)
-    sphere.center_of_mass = np.array([0, 0, 0])
-    sphere.add_all_rigid_body_dofs()
-
-    sphere.inertia_matrix = sphere.compute_rigid_body_inertia(rho=rho_water)
-    sphere.hydrostatic_stiffness = sphere.compute_hydrostatic_stiffness(rho=rho_water)
-
-    solver = BEMSolver()
+    solver = cpt.BEMSolver()
     test_matrix = xr.Dataset(coords={
-        'rho': rho_water,
-        'water_depth': [np.inf],
-        'omega': omega,
+        'omega': np.linspace(0.5, 4.0, 10),
         'wave_direction': 0,
         'radiating_dof': list(sphere.dofs.keys()),
         })
 
-    data = solver.fill_dataset(test_matrix, sphere_fb,
-                               hydrostatics=True,
-                               mesh=True,
-                               wavelength=True,
-                               wavenumber=True)
+    data = solver.fill_dataset(test_matrix, sphere, hydrostatics=True)
 
     Zi = impedance(data)
 
-
-
-Note that we assigned the inertia and stiffness to attributes of :code:`body` called :code:`inertia_matrix` and :code:`hydrostatic_stiffness`.
-These are the names expected by the :code:`fill_dataset` and :code:`impedance` functions to compute the impedance matrix.
+The variables :code:`inertia_matrix` and :code:`hydrostatic_stiffness` of the dataset are used by :code:`impedance` to compute the impedance matrix.
+With :code:`hydrostatics=True` (the default), they are computed by :code:`fill_dataset`, unless the body already has attributes with these names.
+See :doc:`hydrostatics` for more details, in particular on the assumptions made to compute the inertia matrix.
 
 By simple extension of incorporating the excitation transfer function response
 amplitude operator (RAO)::
