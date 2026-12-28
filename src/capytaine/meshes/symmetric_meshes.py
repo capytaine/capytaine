@@ -26,6 +26,41 @@ from .meshes import Mesh
 LOG = logging.getLogger(__name__)
 
 
+def _join_parts(meshes, parts, nb_parts):
+    """Join the reference parts (halves or wedges) of several meshes with the same symmetry.
+
+    The faces of the joined part are not always in the order of the faces of the parts one after the other,
+    for instance when the parts are themselves symmetric. The metadata need to be reordered accordingly.
+
+    Parameters
+    ----------
+    meshes: list of symmetric meshes
+    parts: list of AbstractMesh
+        The half or the wedge of each mesh
+    nb_parts: int
+        Number of copies of the part in each mesh, all with their faces in the same order
+
+    Returns
+    -------
+    AbstractMesh, list of arrays, dict of arrays
+        The joined part, the masks of its faces coming from each part, and the metadata of the whole joined mesh.
+    """
+    offsets = np.cumsum([0] + [part.nb_faces for part in parts])
+    parts = [part.with_metadata(_index_before_joining=np.arange(start, stop))
+             for part, start, stop in zip(parts, offsets[:-1], offsets[1:])]
+    joined_part, masks = parts[0].join_meshes(*parts[1:], return_masks=True)
+    joined_part, order = joined_part.pop_metadata("_index_before_joining")
+
+    faces_metadata = {}
+    for k in AbstractMesh._common_metadata_keys(*meshes):
+        metadata_per_part = [np.split(m.faces_metadata[k], nb_parts) for m in meshes]
+        faces_metadata[k] = np.concatenate([
+            np.concatenate([metadata[i_part] for metadata in metadata_per_part])[order]
+            for i_part in range(nb_parts)
+        ])
+    return joined_part, masks, faces_metadata
+
+
 class ReflectionSymmetricMesh(AbstractMesh):
     """A mesh with reflection symmetry across a plane.
 
@@ -192,25 +227,7 @@ class ReflectionSymmetricMesh(AbstractMesh):
     ) -> Union[ReflectionSymmetricMesh, Mesh]:
         if (all(isinstance(m, ReflectionSymmetricMesh) for m in meshes) and
             all(m.plane == self.plane for m in meshes)):
-                if return_masks:
-                    joined_halves, half_masks = self.half.join_meshes(
-                        *[m.half for m in meshes],
-                        return_masks=True
-                    )
-                    masks = [np.concatenate([half_mask, half_mask]) for half_mask in half_masks]
-                else:
-                    joined_halves = self.half.join_meshes(
-                        *[m.half for m in meshes],
-                        return_masks=False
-                    )
-
-                all_meshes = [self, *meshes]
-                faces_metadata = {k: np.concatenate(
-                    [m.faces_metadata[k][:m.nb_faces//2] for m in all_meshes]
-                    + [m.faces_metadata[k][m.nb_faces//2:] for m in all_meshes],
-                    axis=0
-                    )
-                                  for k in AbstractMesh._common_metadata_keys(*all_meshes)}
+                joined_halves, half_masks, faces_metadata = _join_parts([self, *meshes], [m.half for m in [self, *meshes]], 2)
 
                 joined_mesh = ReflectionSymmetricMesh(
                         half=joined_halves,
@@ -220,7 +237,7 @@ class ReflectionSymmetricMesh(AbstractMesh):
                         )
 
                 if return_masks:
-                    return joined_mesh, masks
+                    return joined_mesh, [np.concatenate([mask]*2) for mask in half_masks]
                 else:
                     return joined_mesh
 
@@ -265,7 +282,7 @@ class ReflectionSymmetricMesh(AbstractMesh):
                 half=self.half.copy(),
                 plane=self.plane,
                 faces_metadata=faces_metadata,
-                name=self.name)
+                name=name)
 
     @lru_cache
     def merged(self, name=None) -> Mesh:
@@ -278,8 +295,9 @@ class ReflectionSymmetricMesh(AbstractMesh):
         )
 
     def clipped(self, *, origin, normal, name=None) -> Union[ReflectionSymmetricMesh, Mesh]:
-        if ((self.plane == 'xOz' and abs(normal[0]) < 1e-12)
-            or(self.plane == 'yOz' and abs(normal[1]) < 1e-12)):
+        if ((self.plane == 'xOz' and abs(normal[1]) < 1e-12)
+            or (self.plane == 'yOz' and abs(normal[0]) < 1e-12)):
+            # The clipping plane is orthogonal to the symmetry plane: we keep the symmetry
             clipped_half, indices = (
                     self.half
                     .with_metadata(index=np.arange(self.half.nb_faces))
@@ -496,7 +514,7 @@ class RotationSymmetricMesh(AbstractMesh):
         return self.merged().extract_faces(faces_id, name=name)
 
     def translated(self, shift, *, name=None) -> Union[RotationSymmetricMesh, Mesh]:
-        if (abs(shift[0]) < 1e-12 and abs(shift[1] < 1e-12)):
+        if abs(shift[0]) < 1e-12 and abs(shift[1]) < 1e-12:
             # Vertical translation
             return RotationSymmetricMesh(
                     self.wedge.translated_z(shift[2]),
@@ -538,9 +556,6 @@ class RotationSymmetricMesh(AbstractMesh):
             name=name
         )
 
-    def _metadata_of_wedge(self, k, i):
-        return self.faces_metadata[k][i*self.wedge.nb_faces:(i+1)*self.wedge.nb_faces]
-
     def join_meshes(
         self,
         *meshes,
@@ -552,27 +567,10 @@ class RotationSymmetricMesh(AbstractMesh):
             all(m.n == self.n for m in meshes) and
             # With opposite axes, the wedges are not in the same order.
             all(m.axis == self.axis for m in meshes)):
-                if return_masks:
-                    joined_wegdes, wedges_masks = self.wedge.join_meshes(
-                        *[m.wedge for m in meshes],
-                        return_masks=True
-                    )
-                    masks = [np.concatenate([w_mesh]*self.n) for w_mesh in wedges_masks]
-                else:
-                    joined_wegdes = self.wedge.join_meshes(
-                        *[m.wedge for m in meshes],
-                        return_masks=False
-                    )
-
-                all_meshes = [self, *meshes]
-                faces_metadata = {k: np.concatenate(
-                    [m._metadata_of_wedge(k, i) for i in range(self.n) for m in all_meshes],
-                    axis=0
-                    )
-                                  for k in AbstractMesh._common_metadata_keys(*all_meshes)}
+                joined_wedges, wedges_masks, faces_metadata = _join_parts([self, *meshes], [m.wedge for m in [self, *meshes]], self.n)
 
                 joined_mesh = RotationSymmetricMesh(
-                        wedge=joined_wegdes,
+                        wedge=joined_wedges,
                         n=self.n,
                         axis=self.axis,
                         faces_metadata=faces_metadata,
@@ -580,7 +578,7 @@ class RotationSymmetricMesh(AbstractMesh):
                         )
 
                 if return_masks:
-                    return joined_mesh, masks
+                    return joined_mesh, [np.concatenate([mask]*self.n) for mask in wedges_masks]
                 else:
                     return joined_mesh
 
@@ -628,7 +626,7 @@ class RotationSymmetricMesh(AbstractMesh):
                 n=self.n,
                 axis=self.axis,
                 faces_metadata=faces_metadata,
-                name=self.name)
+                name=name)
 
     @lru_cache
     def merged(self, name=None) -> Mesh:

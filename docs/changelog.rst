@@ -29,6 +29,13 @@ Bug fixes
 
 * Joining two :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with opposite axes, such as a mesh and a mirrored one, discards the symmetry (with a warning). The metadata of the second mesh were associated with the wrong faces.
 
+* Fix several transformations of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh`, which silently returned a wrong mesh:
+
+  * a ``RotationSymmetricMesh`` was not moved by a translation along ``y`` with a negative value, such as ``translated_y(-10.0)``;
+  * clipping a ``ReflectionSymmetricMesh`` with a vertical plane parallel to its symmetry plane returned the whole mesh or an empty mesh, and the symmetry was lost when clipping with a vertical plane orthogonal to it. Clipping with an horizontal plane, such as with ``immersed_part``, was correct;
+  * the metadata of the faces were associated with the wrong faces when joining nested symmetric meshes;
+  * the argument ``name`` of ``copy`` was ignored.
+
 * :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
 
 * The vertex indices in ``faces`` of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` used to be wrong, for all the faces but the ones of the first half or wedge.
