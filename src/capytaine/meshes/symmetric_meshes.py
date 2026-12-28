@@ -106,7 +106,8 @@ class ReflectionSymmetricMesh(AbstractMesh):
 
     @cached_property
     def faces(self) -> np.ndarray:
-        return np.concatenate([self.half.faces, self.other_half.faces])
+        # Indices of the vertices in `self.vertices`
+        return np.concatenate([self.half.faces, self.other_half.faces + self.half.nb_vertices])
 
     @cached_property
     def faces_normals(self) -> np.ndarray:
@@ -428,7 +429,9 @@ class RotationSymmetricMesh(AbstractMesh):
 
     @cached_property
     def nb_vertices(self) -> int:
-        return self.n * self.wedge.nb_vertices
+        # Not always `n * wedge.nb_vertices`: when the wedge is itself symmetric, its rotated copies are merged
+        # and their duplicate vertices are removed.
+        return sum(w.nb_vertices for w in self.all_wedges)
 
     @cached_property
     def nb_faces(self) -> int:
@@ -440,7 +443,9 @@ class RotationSymmetricMesh(AbstractMesh):
 
     @cached_property
     def faces(self) -> np.ndarray:
-        return np.concatenate([w.faces for w in self.all_wedges])
+        # Indices of the vertices in `self.vertices`
+        offsets = np.cumsum([0] + [w.nb_vertices for w in self.all_wedges[:-1]])
+        return np.concatenate([w.faces + offset for w, offset in zip(self.all_wedges, offsets)])
 
     @cached_property
     def faces_normals(self) -> np.ndarray:

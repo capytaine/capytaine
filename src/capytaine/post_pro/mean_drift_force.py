@@ -257,7 +257,7 @@ def compute_near_field_mean_drift_force(
         from capytaine.bem.solver import BEMSolver  # Not at the top of the module, to avoid a circular import.
         solver = BEMSolver()
     body = body.as_FloatingBody if isinstance(body, Multibody) else body
-    mesh = body.mesh.merged()  # Symmetries are ignored for now
+    mesh = body.mesh
     _check_inputs_for_near_field(dataset, body, solver)
     rao, dataset, body, freq_type = _align_coordinates(
             rao, dataset, body)
@@ -323,7 +323,7 @@ def compute_near_field_mean_drift_force(
 def _first_order_fields_from_dataset(dataset, body, mesh, solver, q1):
     """First-order fields of the freely floating body at one frequency, for each wave direction:
     incident, diffracted, and radiated with the motion `q1[i_dir, i_dof]`.
-    `mesh` is the hull mesh of `body`, merged (for the waterline of symmetric meshes).
+    `mesh` is the hull mesh of `body`.
 
     Parameters
     ----------
