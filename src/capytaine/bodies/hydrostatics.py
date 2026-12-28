@@ -371,6 +371,11 @@ class _FloatingBodyHydrostaticsMixin(ABC):
         """
         Inertia Mass matrix of the body for 6 rigid DOFs.
 
+        The moments of inertia are computed assuming a uniform density in the
+        volume of the mesh. They are thus inconsistent with the
+        `center_of_mass` of the body if it is not the centroid of the mesh.
+        A warning is logged in this case.
+
         Parameters
         ----------
         rho : float, optional
@@ -431,7 +436,27 @@ class _FloatingBodyHydrostaticsMixin(ABC):
                 elif isinstance(dof, RotationDof) and np.where(standard_dir)[0] == 2:
                     dof._standard_name = "Yaw"
 
-        fcs = (self.mesh.faces_centers - rc).T
+        centroid = self.mesh._centroid
+        if len(rotation_dofs) > 0:
+            # The tolerance is a fraction of the size of the body, to ignore the discretization error on the centroid.
+            if np.linalg.norm(self.center_of_mass - centroid) > 0.05 * np.cbrt(self.volume):
+                LOG.warning(f"The rigid-body inertia matrix of {self.name} is computed assuming a uniform density, "
+                            f"but its center of mass {self.center_of_mass} is not the centroid of its mesh {centroid}. "
+                            "The moments of inertia are inconsistent with the center of mass, "
+                            "and the resulting RAO would depend on the choice of the rotation center.\n"
+                            "Suggested solution: set the `inertia_matrix` attribute of the body "
+                            "to a matrix computed from the actual distribution of mass.")
+
+        # The volume integrals are computed as integrals over the surface of the mesh, which should then be closed.
+        # They are first computed around a reference point, which is the centroid for a closed mesh.
+        # If the mesh is open, it is assumed to be clipped at the free surface and the reference point is in the plane z=0,
+        # such that the contribution of the missing lid is zero (z - z_ref = 0 and horizontal components of the normal = 0).
+        # (Not done for all meshes, because the discretization error increases with the distance to the reference point.)
+        ref_point = centroid.copy()
+        lid_area = abs(np.sum(self.mesh.faces_normals[:, 2] * self.mesh.faces_areas))  # Zero for a closed mesh
+        if lid_area > 1e-6 * np.sum(self.mesh.faces_areas):
+            ref_point[2] = 0.0
+        fcs = (self.mesh.faces_centers - ref_point).T
         combinations = np.array([fcs[0]**2, fcs[1]**2, fcs[2]**2, fcs[0]*fcs[1],
                                  fcs[1]*fcs[2], fcs[2]*fcs[0]])
         integrals = np.array([
@@ -450,6 +475,10 @@ class _FloatingBodyHydrostaticsMixin(ABC):
             integrals[0,4],
             integrals[1,5]
         ])
+
+        # Parallel axis theorem, from the reference point to the centroid, then from the centroid to the rotation center.
+        d = np.outer(centroid - rc, centroid - rc) - np.outer(centroid - ref_point, centroid - ref_point)
+        inertias += np.array([d[1, 1] + d[2, 2], d[0, 0] + d[2, 2], d[0, 0] + d[1, 1], d[0, 1], d[1, 2], d[2, 0]])
 
         cog = self.center_of_mass - rc
         volumic_inertia_matrix = self.mesh.disp_volume * np.array([

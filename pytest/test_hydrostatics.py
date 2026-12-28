@@ -375,6 +375,79 @@ def test_inertia_matrix_values_of_sphere(rho, mesh_and_immersed_volume):
     )
     np.testing.assert_allclose(m.values - np.diag(np.diag(m.values)), 0.0, atol=1e-5)
 
+# Dependency on the rotation center
+
+def box_body(rotation_center=(0, 0, 0), *, clipped, resolution=(4, 4, 4), only=None, center_of_mass_shift=(0, 0, 0)):
+    # The immersed part is 3.0 × 2.0 × 1.5. When clipped, the mesh has no lid at z=0.
+    # By default, the center of mass is the centroid of the mesh, as for a body of uniform density.
+    mesh = cpt.mesh_parallelepiped(size=(3.0, 2.0, 2.0), resolution=resolution, center=(1.0, 0.5, -0.5))
+    centroid = np.array([1.0, 0.5, -0.5])
+    if clipped:
+        mesh = mesh.immersed_part()
+        centroid = np.array([1.0, 0.5, -0.75])
+    return cpt.FloatingBody(
+        mesh=mesh,
+        dofs=cpt.rigid_body_dofs(rotation_center=rotation_center, only=only),
+        center_of_mass=centroid + np.array(center_of_mass_shift),
+    )
+
+@pytest.mark.parametrize("clipped", [False, True])
+@pytest.mark.parametrize("rotation_center", [(0.0, 0.0, 0.0), (1.0, 0.5, -0.75), (0.4, -0.3, -2.0), (0.4, -0.3, 1.0)])
+def test_inertia_of_box_for_several_rotation_centers(rotation_center, clipped):
+    body = box_body(rotation_center, clipped=clipped, resolution=(15, 10, 10))
+    M = body.compute_rigid_body_inertia().values
+    a, b, c = 3.0, 2.0, (1.5 if clipped else 2.0)
+    d = body.center_of_mass - np.array(rotation_center)
+    central_inertia = np.diag([b**2 + c**2, a**2 + c**2, a**2 + b**2])/12
+    ref = 1000.0*(3.0*2.0*1.5) * (central_inertia + np.dot(d, d)*np.eye(3) - np.outer(d, d))
+    np.testing.assert_allclose(M[3:, 3:], ref, atol=1e-2*np.max(np.abs(ref)))
+
+@pytest.mark.parametrize("clipped", [False, True])
+def test_inertia_change_of_rotation_center(clipped):
+    c1, c2 = np.array([0.0, 0.0, 0.0]), np.array([0.4, -0.3, -0.6])
+    M1 = box_body(c1, clipped=clipped).compute_rigid_body_inertia().values
+    M2 = box_body(c2, clipped=clipped).compute_rigid_body_inertia().values
+    # Same motion described with the two sets of dofs: t2 = t1 + θ × (c2 - c1)
+    T = np.eye(6)
+    T[:3, 3:] = np.cross(np.eye(3), c2 - c1).T
+    np.testing.assert_allclose(M1, T.T @ M2 @ T, atol=1e-10*np.max(np.abs(M1)))
+
+def test_inertia_of_submerged_body_does_not_depend_on_depth():
+    # Asymmetric shape, for which the discretization errors do not cancel out
+    box = cpt.mesh_parallelepiped(size=(3.0, 2.0, 2.0), resolution=(4, 3, 3))
+    x, y, z = box.vertices.T
+    vertices = np.array([x*(1 + 0.35*z) + 0.4*z, y*(1 + 0.35*z), z]).T
+    def inertia(depth):
+        mesh = cpt.Mesh(vertices=vertices - np.array([0.0, 0.0, depth]), faces=box.faces)
+        center = mesh.center_of_buoyancy
+        body = cpt.FloatingBody(mesh=mesh, dofs=cpt.rigid_body_dofs(rotation_center=center), center_of_mass=center)
+        return body.compute_rigid_body_inertia().values
+    np.testing.assert_allclose(inertia(100.0), inertia(3.0), rtol=1e-6, atol=1e-2)
+
+def test_rao_change_of_rotation_center():
+    c1, c2 = np.array([0.0, 0.0, 0.0]), np.array([0.4, -0.3, -0.6])
+    def rao(rotation_center):
+        body = box_body(rotation_center, clipped=True)
+        test_matrix = xr.Dataset(coords={"omega": [1.2], "wave_direction": [np.pi/3], "radiating_dof": list(body.dofs)})
+        ds = helpers.solver().fill_dataset(test_matrix, body, hydrostatics=True)
+        return cpt.post_pro.rao(ds).sel(radiating_dof=list(body.dofs)).values.ravel()
+    rao_1, rao_2 = rao(c1), rao(c2)
+    np.testing.assert_allclose(rao_2[3:], rao_1[3:], atol=1e-8*np.max(np.abs(rao_1[3:])))
+    np.testing.assert_allclose(rao_2[:3], rao_1[:3] + np.cross(rao_1[3:], c2 - c1), atol=1e-8*np.max(np.abs(rao_1[:3])))
+
+# Center of mass inconsistent with the assumption of uniform density
+
+@pytest.mark.parametrize("clipped", [False, True])
+def test_inertia_warning_if_center_of_mass_is_not_centroid(clipped, caplog):
+    with caplog.at_level(logging.WARNING):
+        box_body(clipped=clipped).compute_rigid_body_inertia()
+        # No moment of inertia:
+        box_body(clipped=clipped, only=["Heave"], center_of_mass_shift=(0, 0, 0.3)).compute_rigid_body_inertia()
+    assert "uniform density" not in caplog.text
+    with caplog.at_level(logging.WARNING):
+        box_body(clipped=clipped, center_of_mass_shift=(0, 0, 0.3)).compute_rigid_body_inertia()
+    assert "uniform density" in caplog.text
+
 # Missing input
 
 def test_inertia_when_no_dofs():

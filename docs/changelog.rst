@@ -40,6 +40,10 @@ Bug fixes
 
 * :func:`~capytaine.post_pro.mean_drift_force.compute_near_field_mean_drift_force` does not fail when zero or infinite frequency (or a non-finite RAO, e.g. from a failed resolution) is in the inputs. NaN is returned for these frequencies and a warning is logged.
 
+* Fix wrong moments of inertia in :meth:`~capytaine.bodies.bodies.FloatingBody.compute_rigid_body_inertia` for a mesh clipped at the free surface (such as the output of ``immersed_part()``) when the rotation center is not at :math:`z=0`.
+
+* :meth:`~capytaine.bodies.bodies.FloatingBody.compute_rigid_body_inertia` logs a warning when the center of mass of the body is not the centroid of its mesh, since the moments of inertia are computed assuming a uniform density. This limitation is now documented in :doc:`user_manual/hydrostatics`.
+
 -------------------------------
 New in version 3.1 (2026-11-30)
 -------------------------------

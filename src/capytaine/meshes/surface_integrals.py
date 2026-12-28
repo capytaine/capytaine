@@ -76,15 +76,20 @@ class SurfaceIntegralsMixin(ABC):
         return rho * self.disp_volume
 
     @property
-    def center_of_buoyancy(self) -> np.ndarray:
-        """Returns center of buoyancy of the mesh."""
-        immersed_self = self.immersed_part()
+    def _centroid(self) -> np.ndarray:
+        """Returns the centroid of the volume of the whole mesh, including the part above the free surface.
+        The mesh should be closed, or only open at z=0 (the missing lid would not contribute to the integrals)."""
         # coords_sq_norm[i_dir, i_face, i_quad_point] = \
         #       faces_normals[i_face, i_dir] * quad_point[i_face, i_quad_point, i_dir]**2
         coords_sq_norm = (
-                immersed_self.faces_normals[:, None, :] * immersed_self.quadrature_points[0]**2
+                self.faces_normals[:, None, :] * self.quadrature_points[0]**2
                 ).transpose((2, 0, 1))
-        return immersed_self.surface_integral(coords_sq_norm, axis=(-1, -2)) / (2*immersed_self.volume)
+        return self.surface_integral(coords_sq_norm, axis=(-1, -2)) / (2*self.volume)
+
+    @property
+    def center_of_buoyancy(self) -> np.ndarray:
+        """Returns center of buoyancy of the mesh."""
+        return self.immersed_part()._centroid
 
     @property
     def waterplane_area(self) -> float:
