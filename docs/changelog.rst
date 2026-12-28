@@ -28,6 +28,7 @@ Bug fixes
 * :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
 
 * The vertex indices in ``faces`` of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` refer to the array ``vertices`` of the whole mesh. They were wrong for all the faces but the ones of the first half or wedge, as were the waterline data computed from them (``edges_waterline``, ``waterline_edges_centers``...) and the export to vedo.
+  In particular, the results of the resolution were wrong, without any warning, for a ``ReflectionSymmetricMesh`` whose half is a ``RotationSymmetricMesh``. The other nested symmetries were not affected.
   The connected components of a symmetric mesh made of several separate bodies are also correctly identified, which can change the estimate of the first irregular frequency and the lowest position of the lid.
 
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
