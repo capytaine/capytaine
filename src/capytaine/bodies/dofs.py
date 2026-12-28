@@ -163,6 +163,20 @@ class AbstractDof(ABC):
         points, _ = _points_on_mesh(mesh, location)
         return self.evaluate_gradient_of_second_order_motion_at_points(other, points)
 
+    # ====================================== TRANSFORMS =====================================
+    def transformed(self, Q: np.ndarray, shift: np.ndarray) -> AbstractDof:
+        """Return the dof following the body when it is moved by the isometry `x -> Q @ x + shift`,
+        where `Q` is the orthogonal matrix of a rotation or a reflection.
+
+        The motion of the new dof at the image of a point is the image by `Q` of the motion
+        of the original dof at this point.
+
+        Used by `translated`, `rotated` and `mirrored` of FloatingBody.
+        """
+        raise NotImplementedError(
+            f"{type(self).__name__} does not implement `transformed`."
+        )
+
     # =================================== LOW LEVEL HOOKS ===================================
     def evaluate_motion_at_points(self, points: np.ndarray) -> np.ndarray:
         # points is an array of shape (..., 3), output should be of shape (..., 3)
@@ -202,6 +216,9 @@ class TranslationDof(AbstractDof):
     def __repr__(self):
         return f"TranslationDof(direction={self.direction})"
 
+    def transformed(self, Q, shift) -> TranslationDof:
+        return TranslationDof(direction=self.direction @ Q.T)
+
     def evaluate_motion_at_points(self, points: np.ndarray) -> np.ndarray:
         return np.tile(self.direction, (*points.shape[:-1], 1))
 
@@ -223,6 +240,13 @@ class RotationDof(AbstractDof):
 
     def __repr__(self):
         return f"RotationDof(rotation_center={self.rotation_center}, direction={self.direction})"
+
+    def transformed(self, Q, shift) -> RotationDof:
+        direction = self.direction @ Q.T
+        if np.linalg.det(Q) < 0:
+            # The rotation axis is a pseudo-vector: its sign changes under a reflection.
+            direction = 0 - direction  # and not `-direction`, to avoid -0.0
+        return RotationDof(rotation_center=self.rotation_center @ Q.T + shift, direction=direction)
 
     def evaluate_motion_at_points(self, points: np.ndarray) -> np.ndarray:
         return np.cross(self.direction, points - self.rotation_center)
@@ -304,6 +328,10 @@ class DofOnSubmesh(AbstractDof):
     def __repr__(self):
         return f"DofOnSubmesh(dof={self.dof}, faces={self.faces})"
 
+    def transformed(self, Q, shift) -> DofOnSubmesh:
+        # The transformations of the mesh keep the order of the faces.
+        return DofOnSubmesh(self.dof.transformed(Q, shift), self.faces)
+
     def _evaluate_on_submesh(self, evaluate, value_shape, mesh, location, other=None):
         """Call `evaluate` (a method of the inner dof taking points) at the points of `location`
         on the faces of the submesh, and return 0 elsewhere. If `other` is also a `DofOnSubmesh`,
@@ -348,6 +376,16 @@ class DofOnSubmesh(AbstractDof):
         return self._evaluate_on_submesh(evaluate, (3, 3), mesh, location, other)
 
 
+# The two functions below are not closures in `CustomDof.transformed` in order to be picklable.
+
+def _transformed_motion(motion, Q, shift, point):
+    return Q @ np.asarray(motion((point - shift) @ Q))
+
+
+def _transformed_gradient_of_motion(gradient_of_motion, Q, shift, point):
+    return Q @ np.asarray(gradient_of_motion((point - shift) @ Q)) @ Q.T
+
+
 class CustomDof(AbstractDof):
     """Defines a custom dof with the same interface as the other AbstractDof.
     To be used for elastic dofs. Only first-order motion can be defined this way for now.
@@ -372,6 +410,12 @@ class CustomDof(AbstractDof):
     def __repr__(self):
         grad = f", gradient_of_motion={self.gradient_of_motion}" if self.gradient_of_motion is not None else ""
         return f"CustomDof(motion={self.motion}{grad})"
+
+    def transformed(self, Q, shift) -> CustomDof:
+        gradient_of_motion = None
+        if self.gradient_of_motion is not None:
+            gradient_of_motion = partial(_transformed_gradient_of_motion, self.gradient_of_motion, Q, shift)
+        return CustomDof(partial(_transformed_motion, self.motion, Q, shift), gradient_of_motion)
 
     def evaluate_motion_at_points(self, points: np.ndarray) -> np.ndarray:
         flat_points = points.reshape(-1, 3)

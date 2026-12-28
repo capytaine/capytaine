@@ -29,6 +29,13 @@ Bug fixes
 
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
 
+* :meth:`FloatingBody.mirrored <capytaine.bodies.bodies.FloatingBody.mirrored>` returns the exact mirror image of the body: the center of mass, the rotation centers and the motions of the dofs are mirrored, whereas they were left unchanged.
+  For instance, after a reflection through the plane yOz, Surge is a translation towards -x. Set new dofs on the mirrored body to use the usual axes.
+  Bodies with :class:`~capytaine.bodies.dofs.CustomDof` or :class:`~capytaine.bodies.dofs.DofOnSubmesh` can be mirrored, and ``mirrored`` accepts a ``name``.
+
+* Translating or rotating a body also transforms its :class:`~capytaine.bodies.dofs.CustomDof` and :class:`~capytaine.bodies.dofs.DofOnSubmesh`, and rotating it also rotates its dofs defined as arrays. They were left unchanged.
+  The function defining a ``CustomDof`` is thus always evaluated in the coordinates in which it has been defined.
+
 * Exporting pressure (resp. sources or potential) field in the dataset does not fail when zero or infinite frequency is in the test matrix.
   Exported values are zero or infinity (keeping the sign of the real and imaginary parts). The fields :math:`p/\omega^2` (resp. :math:`\sigma/\omega` or :math:`\phi/\omega`) have a finite value (see also :doc:`post_pro` and example B8), but they are still not automatically exported in the dataset. (:issue:`1008`, :pull:`1014`)
 

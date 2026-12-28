@@ -16,6 +16,8 @@ import pytest
 import numpy as np
 
 import capytaine as cpt
+import capytaine_test_helpers as helpers
+from capytaine.bodies.dofs import AbstractDof, DofOnSubmesh, RotationDof
 
 
 def test_dof():
@@ -107,7 +109,97 @@ def test_mirror_center_of_mass_defined_as_tuple():
     body = cpt.FloatingBody(center_of_mass=(0, -1, 0))
     body = body.mirrored('xOz')
     assert body.center_of_mass.shape == (3,)
-    np.testing.assert_allclose(body.center_of_mass, np.array([0, -1, 0]))
+    np.testing.assert_allclose(body.center_of_mass, np.array([0, 1, 0]))
+
+
+def body_with_all_types_of_dofs():
+    mesh = helpers.small_sphere_mesh().translated((-2.0, 0.3, 0.0))
+    first_faces = np.arange(mesh.nb_faces) < mesh.nb_faces // 2
+    A = np.array([[0.1, 0.2, 0.3], [0.4, 0.5, 0.6], [0.7, 0.8, 1.0]])
+    rotation = RotationDof(rotation_center=(-2.0, 0.3, -0.2), direction=(0.0, 1.0, 0.0))
+    dofs = {
+        **cpt.rigid_body_dofs(rotation_center=(-2.0, 0.3, -0.2)),
+        "array": mesh.faces_centers @ A.T,
+        "custom": cpt.CustomDof(lambda p: A @ p, gradient_of_motion=lambda p: A),
+        "submesh": DofOnSubmesh(rotation, first_faces),
+    }
+    return cpt.FloatingBody(mesh=mesh, dofs=dofs, center_of_mass=(-2.0, 0.3, -0.2), name="body")
+
+
+def motion_of_dof(body, dof_name):
+    dof = body.dofs[dof_name]
+    return dof if isinstance(dof, np.ndarray) else dof.evaluate_motion(body.mesh)
+
+
+ANGLE = 0.4
+TRANSFORMS = {
+    "mirrored_xOz": (lambda b: b.mirrored("xOz"), np.diag([1.0, -1.0, 1.0]), np.zeros(3)),
+    "mirrored_yOz": (lambda b: b.mirrored("yOz"), np.diag([-1.0, 1.0, 1.0]), np.zeros(3)),
+    "translated": (lambda b: b.translated((3.0, 1.0, -0.5)), np.eye(3), np.array([3.0, 1.0, -0.5])),
+    "rotated_z": (lambda b: b.rotated_z(ANGLE),
+                  np.array([[np.cos(ANGLE), -np.sin(ANGLE), 0], [np.sin(ANGLE), np.cos(ANGLE), 0], [0, 0, 1]]),
+                  np.zeros(3)),
+}
+
+
+@pytest.mark.parametrize("transform", TRANSFORMS.keys())
+def test_dofs_follow_the_transformed_body(transform):
+    func, Q, shift = TRANSFORMS[transform]
+    body = body_with_all_types_of_dofs()
+    new_body = func(body)
+    np.testing.assert_allclose(new_body.mesh.faces_centers, body.mesh.faces_centers @ Q.T + shift, atol=1e-12)
+    np.testing.assert_allclose(new_body.center_of_mass, body.center_of_mass @ Q.T + shift, atol=1e-12)
+    assert list(new_body.dofs) == list(body.dofs)
+    for name, dof in body.dofs.items():
+        np.testing.assert_allclose(motion_of_dof(new_body, name), motion_of_dof(body, name) @ Q.T, atol=1e-12, err_msg=name)
+        if not isinstance(dof, np.ndarray):
+            np.testing.assert_allclose(
+                new_body.dofs[name].evaluate_gradient_of_motion(new_body.mesh),
+                Q @ dof.evaluate_gradient_of_motion(body.mesh) @ Q.T,
+                atol=1e-12, err_msg=name)
+
+
+def test_directions_of_mirrored_rigid_body_dofs():
+    body = cpt.FloatingBody(mesh=helpers.small_sphere_mesh(), dofs=cpt.rigid_body_dofs(rotation_center=(1.0, 2.0, 3.0)))
+    dofs = body.mirrored("yOz", name="mirror").dofs
+    directions = {name: tuple(dof.direction) for name, dof in dofs.items()}
+    assert directions == {"Surge": (-1, 0, 0), "Sway": (0, 1, 0), "Heave": (0, 0, 1),
+                          "Roll": (1, 0, 0), "Pitch": (0, -1, 0), "Yaw": (0, 0, -1)}
+    np.testing.assert_allclose(dofs["Pitch"].rotation_center, (-1.0, 2.0, 3.0))
+
+
+def test_mirroring_twice():
+    body = body_with_all_types_of_dofs()
+    twice = body.mirrored("yOz").mirrored("yOz", name="twice")
+    assert twice.name == "twice"
+    np.testing.assert_allclose(twice.mesh.faces_centers, body.mesh.faces_centers)
+    np.testing.assert_allclose(twice.center_of_mass, body.center_of_mass)
+    for name in body.dofs:
+        np.testing.assert_allclose(motion_of_dof(twice, name), motion_of_dof(body, name), atol=1e-12, err_msg=name)
+
+
+def test_mirrored_multibody():
+    a = helpers.small_sphere_body("rigid", name="a")
+    both = a + a.translated((5.0, 1.0, 0.0), name="b")
+    mirrored = both.mirrored("yOz", name="mirror")
+    assert mirrored.name == "mirror"
+    assert list(mirrored.dofs) == list(both.dofs)
+    for name in both.dofs:
+        np.testing.assert_allclose(motion_of_dof(mirrored, name), motion_of_dof(both, name) * [-1, 1, 1], atol=1e-12, err_msg=name)
+
+
+def test_transform_unsupported_dof(caplog):
+    class MyDof(AbstractDof):
+        def evaluate_motion_at_points(self, points):
+            return np.ones_like(points)
+
+    dof = MyDof()
+    body = cpt.FloatingBody(mesh=helpers.small_sphere_mesh(), dofs={"my_dof": dof})
+    with caplog.at_level("WARNING"):
+        assert body.translated_x(1.0).dofs["my_dof"] is dof
+    assert "left unchanged" in caplog.text
+    with pytest.raises(NotImplementedError, match="MyDof"):
+        body.mirrored("yOz")
 
 
 def test_transform_with_lid():

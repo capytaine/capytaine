@@ -254,13 +254,11 @@ class Multibody(AbstractBody):
             name=name,
         )
 
-    def mirrored(self, plane: Literal['xOz', 'yOz']) -> Multibody:
-        mirrored_bodies = []
-        for b in self.bodies:
-            mb = b.mirrored(plane)
-            mb.name = b.name
-            mirrored_bodies.append(mb)
-        return Multibody(mirrored_bodies)
+    def mirrored(self, plane: Literal['xOz', 'yOz'], *, name=None) -> Multibody:
+        return Multibody(
+            [b.mirrored(plane, name=b.name) for b in self.bodies],
+            name=name,
+        )
 
     def clipped(self, *, origin, normal, name=None) -> Multibody:
         return Multibody(
