@@ -158,7 +158,17 @@ The inertia coefficient of other degrees of freedom are filled with :code:`NaN` 
 As for the hydrostatic stiffness, the mass is assumed to be the displaced mass
 of water for a body at equilibrium, unless a :code:`mass` attribute has been specified when setting up the body.
 
-When computing the inertia moments, the density of the body mass is assumed to be uniform within the body (which may or may not be consistent with the center of mass defined when initializing the floating body).
+When computing the inertia moments, the density of the body mass is assumed to be uniform within the body.
+
+.. warning::
+   The center of mass of a body of uniform density is the centroid of its mesh.
+   If the :code:`center_of_mass` of the body is another point (as in the example above), the inertia matrix is wrong:
+   the coefficients coupling translations and rotations use the given :code:`center_of_mass`,
+   whereas the moments of inertia are the ones of a body whose center of mass is the centroid of the mesh.
+   In particular, the RAO computed with this matrix depends on the choice of the :code:`rotation_center`.
+   Capytaine logs a warning in this case.
+   The inertia matrix should then be computed externally, as described below.
+
 Note also that unlike most other hydrostatics properties, the rigid body inertia depends not only on the shape of immersed part of the body but also on the shape above the free surface.
 Computing the inertia on only the immersed part leads to a different result since it neglects this contribution to the moment of inertia::
 
