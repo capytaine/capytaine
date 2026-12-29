@@ -139,7 +139,8 @@ Alternatively, if the ``test_matrix`` of
 ``theta``, it is used to compute the Kochin function of all solved problems
 (see cookbook example).
 
-The Kochin functions are not implemented for problems with forward speed.
+The Kochin functions are not implemented for problems with forward speed:
+``compute_kochin`` raises an error and ``fill_dataset`` stores NaN (with a warning).
 
 Mean drift forces
 -----------------

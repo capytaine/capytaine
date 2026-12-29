@@ -199,15 +199,20 @@ def test_kochin_function_with_forward_speed():
         cpt.post_pro.compute_kochin(result, 0.0)
 
 
-@pytest.mark.parametrize("forward_speed", [[1.0], [0.0, 1.0]])
-def test_fill_dataset_with_kochin_functions_and_forward_speed(forward_speed, monkeypatch):
-    solver = helpers.solver()
-    monkeypatch.setattr(solver, "solve_all", lambda *args, **kwargs: pytest.fail("The error should be raised before the resolution"))
+def test_fill_dataset_with_kochin_functions_and_forward_speed(caplog):
     test_matrix = xr.Dataset(coords={
-        'omega': [1.0], 'theta': [0.0, pi/2], 'wave_direction': [0.0], 'radiating_dof': ["Heave"], 'forward_speed': forward_speed,
+        'omega': [1.0], 'theta': [0.0, pi/2], 'wave_direction': [0.0], 'radiating_dof': ["Heave"], 'forward_speed': [0.0, 1.0],
     })
-    with pytest.raises(NotImplementedError, match="forward speed"):
-        solver.fill_dataset(test_matrix, helpers.small_sphere_body(["Heave"]))
+    with caplog.at_level("WARNING"):
+        ds = helpers.solver().fill_dataset(test_matrix, helpers.small_sphere_body(["Heave"]))
+    assert "not implemented with forward speed" in caplog.text
+    for kochin in ["kochin_diffraction", "kochin_radiation"]:
+        assert np.all(np.isfinite(ds[kochin].sel(forward_speed=0.0)))
+        assert np.all(np.isnan(ds[kochin].sel(forward_speed=1.0)))
+    # The other outputs are still available for all forward speeds
+    for var in ["added_mass", "radiation_damping", "diffraction_force"]:
+        assert ds[var].sizes["forward_speed"] == 2
+        assert np.all(np.isfinite(ds[var]))
 
 
 @pytest.mark.parametrize("water_depth", [np.inf, 4.0])

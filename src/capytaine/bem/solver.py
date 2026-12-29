@@ -444,10 +444,6 @@ class BEMSolver:
             raise TypeError("`fill_dataset` missing required argument: `body`.")
         problems = problems_from_dataset(dataset, body)
         if 'theta' in dataset.coords:
-            if any(float(problem.forward_speed) != 0.0 for problem in problems):
-                # Checked before the resolution, that might be long.
-                raise NotImplementedError("Kochin functions are not implemented with forward speed: "
-                                          "`theta` and a non-zero `forward_speed` cannot be both in the test matrix.")
             results = self.solve_all(problems, keep_details=True, method=method, n_jobs=n_jobs, n_threads=n_threads, _check_wavelength=_check_wavelength, progress_bar=progress_bar)
             kochin = kochin_data_array(results, dataset.coords['theta'])
             dataset = assemble_dataset(results, attrs=attrs, **kwargs)
