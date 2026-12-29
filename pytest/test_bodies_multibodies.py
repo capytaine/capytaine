@@ -327,3 +327,29 @@ def test_rigid_body_inertia_of_multibody_with_keyword_rho(caplog):
     np.testing.assert_allclose(positional.values, reference.values)
     with pytest.raises(NotImplementedError):
         multi.compute_rigid_body_inertia(output_type="rigid_dofs")
+
+
+def test_multibody_of_a_single_axisymmetric_body():
+    mesh = cpt.mesh_sphere(resolution=(4, 8), axial_symmetry=True).immersed_part()
+    assert isinstance(mesh, cpt.RotationSymmetricMesh)
+    dofs = cpt.rigid_body_dofs(rotation_center=(0, 0, 0))
+    body = cpt.FloatingBody(mesh=mesh, dofs=dofs, center_of_mass=(0, 0, -0.1), name="body")
+    both = Multibody([body])
+    assert isinstance(both.mesh, cpt.RotationSymmetricMesh)
+    assert np.all(both.body_masks[0])
+
+    # The hydrostatics in the dataset use a Multibody even for a single body
+    ref_body = cpt.FloatingBody(mesh=mesh.merged(), dofs=dofs, center_of_mass=(0, 0, -0.1), name="body")
+    dataset = cpt.io.xarray.compute_hydrostatics_dataset(body)
+    ref_dataset = cpt.io.xarray.compute_hydrostatics_dataset(ref_body)
+    for var in ["hydrostatic_stiffness", "inertia_matrix", "disp_mass", "center_of_buoyancy"]:
+        ref = ref_dataset[var].values
+        np.testing.assert_allclose(dataset[var].values, ref, atol=1e-8 * np.abs(ref).max(), err_msg=var)
+
+
+def test_hydrostatics_of_axisymmetric_body_in_dataset():
+    mesh = cpt.mesh_sphere(resolution=(4, 8), axial_symmetry=True).immersed_part()
+    body = cpt.FloatingBody(mesh=mesh, dofs=cpt.rigid_body_dofs(rotation_center=(0, 0, 0)), center_of_mass=(0, 0, -0.1))
+    test_matrix = xr.Dataset({"omega": [1.0], "radiating_dof": list(body.dofs)})
+    dataset = helpers.solver().fill_dataset(test_matrix, body)
+    assert "inertia_matrix" in dataset and "hydrostatic_stiffness" in dataset

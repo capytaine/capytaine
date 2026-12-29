@@ -17,7 +17,6 @@ from __future__ import annotations
 import logging
 from typing import Optional, Union, Dict, Literal
 from functools import cached_property, lru_cache
-from itertools import chain
 
 import numpy as np
 
@@ -549,7 +548,9 @@ class RotationSymmetricMesh(AbstractMesh):
         symmetry_warning_detail=""
     ) -> Union[RotationSymmetricMesh, Mesh]:
         if (all(isinstance(m, RotationSymmetricMesh) for m in meshes) and
-            all(m.n == self.n for m in meshes)):
+            all(m.n == self.n for m in meshes) and
+            # With opposite axes, the wedges are not in the same order.
+            all(m.axis == self.axis for m in meshes)):
                 if return_masks:
                     joined_wegdes, wedges_masks = self.wedge.join_meshes(
                         *[m.wedge for m in meshes],
@@ -562,11 +563,12 @@ class RotationSymmetricMesh(AbstractMesh):
                         return_masks=False
                     )
 
+                all_meshes = [self, *meshes]
                 faces_metadata = {k: np.concatenate(
-                    [m._metadata_of_wedge(k, i) for i in range(self.n) for m in chain([self], meshes)] ,
+                    [m._metadata_of_wedge(k, i) for i in range(self.n) for m in all_meshes],
                     axis=0
                     )
-                                  for k in AbstractMesh._common_metadata_keys(*meshes)}
+                                  for k in AbstractMesh._common_metadata_keys(*all_meshes)}
 
                 joined_mesh = RotationSymmetricMesh(
                         wedge=joined_wegdes,

@@ -25,6 +25,10 @@ Bug fixes
 
 * Fix :func:`~capytaine.io.wamit.export_to_wamit` writing the transpose of the added mass and radiation damping matrices in the ``.1`` file: the ``I`` column is now the influenced dof and the ``J`` column the radiating dof, as in WAMIT. These matrices are symmetric in theory, so for a solver output the error was limited to their small numerical asymmetry. (:issue:`1006`)
 
+* :class:`~capytaine.bodies.multibodies.Multibody` composed of a single :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` could not be defined, causing issues when filling datasets even for single body problems.
+
+* Joining two :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with opposite axes, such as a mesh and a mirrored one, discards the symmetry (with a warning). The metadata of the second mesh were associated with the wrong faces.
+
 * :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
 
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).

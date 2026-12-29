@@ -166,6 +166,41 @@ def test_join_with_metadata():
     assert np.allclose(result.faces_metadata['center'], result.faces_centers[:, 2])
     assert np.allclose(result.faces_metadata['is_ghost'], [False, False, True, True, True, True, True, True])
 
+def test_join_single_mesh():
+    sym = RotationSymmetricMesh(wedge=single_panel(), n=4, faces_metadata={'foo': [1.0, 2.0, 3.0, 4.0]})
+    joined, masks = sym.join_meshes(return_masks=True)
+    assert isinstance(joined, RotationSymmetricMesh)
+    assert np.allclose(joined.faces_centers, sym.faces_centers)
+    assert np.allclose(joined.faces_metadata['foo'], [1.0, 2.0, 3.0, 4.0])
+    assert len(masks) == 1 and np.all(masks[0])
+
+def test_join_with_metadata_defined_on_only_one_mesh(caplog):
+    without = RotationSymmetricMesh(wedge=single_panel(), n=4)
+    with_foo = without.translated_z(3.0).with_metadata(foo=[1.0, 2.0, 3.0, 4.0])
+    for joined in [without + with_foo, with_foo + without]:
+        assert isinstance(joined, RotationSymmetricMesh)
+        assert 'foo' not in joined.faces_metadata
+    assert "metadata have been dropped" in caplog.text
+
+def test_join_with_opposite_axes(caplog):
+    sym = RotationSymmetricMesh(wedge=single_panel(), n=4)
+    mirrored = sym.translated_z(-3.0).mirrored("xOz")
+    assert mirrored.axis != sym.axis
+    sym, mirrored = (m.with_metadata(center=m.faces_centers) for m in (sym, mirrored))
+    joined, masks = sym.join_meshes(mirrored, return_masks=True)
+    assert isinstance(joined, Mesh)  # The symmetry is lost
+    assert "Symmetry will be discarded" in caplog.text
+    # The faces are in the same order as in the original meshes
+    assert np.allclose(joined.faces_centers[masks[0]], sym.faces_centers)
+    assert np.allclose(joined.faces_centers[masks[1]], mirrored.faces_centers)
+    assert np.allclose(joined.faces_metadata["center"], joined.faces_centers)
+
+def test_join_with_same_opposite_axis():
+    mirrored = RotationSymmetricMesh(wedge=single_panel(), n=4).mirrored("xOz")
+    joined = mirrored + mirrored.translated_z(-3.0)
+    assert isinstance(joined, RotationSymmetricMesh)
+    assert joined.axis == mirrored.axis
+
 def test_clipped_symmetric_mesh():
     mesh = single_panel().translated_z(0.25).with_metadata(foo=[1.0])
     sym = RotationSymmetricMesh(wedge=mesh, n=4, faces_metadata={'bar': [2.0, 2.0, 2.0, 2.0]})
