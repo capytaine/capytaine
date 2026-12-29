@@ -13,10 +13,7 @@
 # limitations under the License.
 """Computation of the Kochin function."""
 
-import logging
 import numpy as np
-
-LOG = logging.getLogger(__name__)
 
 def compute_kochin(result, theta, ref_point=(0.0, 0.0)):
     """Compute the far field coefficient
@@ -34,10 +31,17 @@ def compute_kochin(result, theta, ref_point=(0.0, 0.0)):
     -------
     H: same type as theta
         values of the Kochin function
+
+    Raises
+    ------
+    NotImplementedError
+        if the problem has a non-zero forward speed
+    ValueError
+        for zero or infinite frequency, or if the sources have not been stored
     """
 
     if result.forward_speed != 0.0:
-        LOG.warning("Kochin functions with forward speed have never been validated.")
+        raise NotImplementedError("Kochin functions are not implemented with forward speed.")
 
     if float(result.wavenumber) in {0.0, np.inf}:
         raise ValueError(f"The Kochin function of {result} is not defined for zero or infinite frequency.")

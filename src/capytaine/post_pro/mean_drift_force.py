@@ -65,6 +65,9 @@ def compute_far_field_mean_drift_force(dataset, *, rao):
         ``(wave_direction=k, other_wave_direction=l)`` is multiplied by ``a_k conj(a_l)``,
         where ``a_k`` is the complex amplitude of the wave ``k``.
     """
+    if "forward_speed" in dataset.coords and np.any(dataset.coords["forward_speed"].values != 0.0):
+        raise NotImplementedError("The far field mean drift force is not implemented with forward speed.")
+
     omega = dataset['omega']
     m = dataset['wavenumber']
     h = dataset['water_depth']

@@ -58,9 +58,11 @@ Bug fixes
 * Exporting pressure (resp. sources or potential) field in the dataset does not fail when zero or infinite frequency is in the test matrix.
   Exported values are zero or infinity (keeping the sign of the real and imaginary parts). The fields :math:`p/\omega^2` (resp. :math:`\sigma/\omega` or :math:`\phi/\omega`) have a finite value (see also :doc:`post_pro` and example B8), but they are still not automatically exported in the dataset. (:issue:`1008`, :pull:`1014`)
 
-* :meth:`~capytaine.bem.solver.BEMSolver.fill_dataset` with a ``theta`` coordinate (and :func:`~capytaine.io.xarray.kochin_data_array`) is not interrupted when the Kochin function cannot be computed for some results (failed resolution, zero or infinite frequency, sources not stored).
+* :meth:`~capytaine.bem.solver.BEMSolver.fill_dataset` with a ``theta`` coordinate (and :func:`~capytaine.io.xarray.kochin_data_array`) is not interrupted when the Kochin function cannot be computed for some results (failed resolution, zero or infinite frequency, forward speed, sources not stored).
   NaN is stored for these results and a warning is logged.
+  It also does not fail anymore when the test matrix contains a single non-zero ``forward_speed``.
   :func:`~capytaine.post_pro.kochin.compute_kochin` raises a ``ValueError`` for zero and infinite frequencies.
+  It also raises a ``NotImplementedError`` with forward speed, as does :func:`~capytaine.post_pro.mean_drift_force.compute_far_field_mean_drift_force`. The values returned until now (with a warning) were wrong, because the incident wavenumber was used instead of the encounter wavenumber.
 
 * The waterline of a mesh is made of the edges of the faces lying on the free surface. The diagonal of a warped face with only two opposite vertices on the free surface is not included anymore, and all the edges of a face with more than two vertices on the free surface are found.
   The mesh is assumed to be clipped at the free surface, as before.
