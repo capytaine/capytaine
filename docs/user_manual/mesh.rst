@@ -2,11 +2,15 @@
 Meshes
 ======
 
-.. note::
-   A mesh in Capytaine is merely a set of independent faces (triangles or quadrangles).
-   Connectivities are not required for the resolution.
-   Having a mesh that is not watertight, with small gaps between the faces or a
-   few missing faces, does not lead to qualitatively different results.
+A mesh in Capytaine is merely a **set of independent faces (triangles or quadrangles)**.
+Connectivities are not required for the resolution.
+
+Quadrilateral faces are expected to be planar.
+Non-planar faces are accepted with a warning, but are not thoroughly supported.
+Slightly warped quadrilaterals usually don't affect the results much, but no guarantee is given.
+
+Having a mesh that is not watertight, with small gaps between the faces or a
+few missing faces, does not lead to qualitatively different results.
 
 .. note::
    Besides loading existing mesh files, Capytaine includes some features to generate meshes for simple geometrical shapes, to clip a mesh at the free surface and generate a lid.

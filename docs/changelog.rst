@@ -40,11 +40,11 @@ Bug fixes
 
 * :func:`~capytaine.post_pro.mean_drift_force.compute_near_field_mean_drift_force` does not fail when zero or infinite frequency (or a non-finite RAO, e.g. from a failed resolution) is in the inputs. NaN is returned for these frequencies and a warning is logged.
 
-* The radius of a face (``faces_radiuses``) is the largest distance between its center and its vertices, instead of the distance to its first vertex.
-  The radius sets the distance from which the integral of the Rankine source is approximated, so the results depended on the order of the vertices of irregular faces: for instance, the interactions between two bodies mirror images of each other were not exactly symmetric.
-  Results can be slightly different on meshes with irregular faces. Since the radii can only increase, warnings about the mesh resolution can appear for slightly longer wavelengths and automatically generated lids can be slightly coarser.
+* Fix a regression introduced in version 3.0: the radius of a face (``faces_radiuses``) is again the largest distance between its center and its vertices, as in version 2, instead of the distance to its first vertex.
+  Results on meshes with irregular faces depended on the order of the vertices: for instance, the interactions between two bodies mirror images of each other were not exactly symmetric.
+  They can be slightly different from versions 3.0 and 3.1, as well as the warnings about the mesh resolution and the automatically generated lids.
 
-* Mirroring a mesh keeps the centers and the areas of its non-planar quadrilateral faces.
+* Mirroring a mesh keeps the centers and the areas of its non-planar quadrilateral faces (which are not officially supported).
 
 -------------------------------
 New in version 3.1 (2026-11-30)
