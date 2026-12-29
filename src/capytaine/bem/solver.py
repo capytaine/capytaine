@@ -447,7 +447,7 @@ class BEMSolver:
             results = self.solve_all(problems, keep_details=True, method=method, n_jobs=n_jobs, n_threads=n_threads, _check_wavelength=_check_wavelength, progress_bar=progress_bar)
             kochin = kochin_data_array(results, dataset.coords['theta'])
             dataset = assemble_dataset(results, attrs=attrs, **kwargs)
-            dataset.update(kochin)
+            dataset.update(kochin.reset_coords(drop=True))  # The scalar coordinates are already in the dataset
         else:
             results = self.solve_all(problems, keep_details=keep_details, method=method, n_jobs=n_jobs, n_threads=n_threads, _check_wavelength=_check_wavelength, progress_bar=progress_bar)
             dataset = assemble_dataset(results, attrs=attrs, **kwargs)

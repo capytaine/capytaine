@@ -215,6 +215,20 @@ def test_fill_dataset_with_kochin_functions_and_forward_speed(caplog):
         assert np.all(np.isfinite(ds[var]))
 
 
+@pytest.mark.parametrize("forward_speed", [1.0, [1.0]])
+def test_fill_dataset_with_kochin_functions_and_single_forward_speed(forward_speed):
+    test_matrix = xr.Dataset(coords={
+        'omega': [1.0], 'theta': [0.0, pi/2], 'wave_direction': [0.0], 'radiating_dof': ["Heave"], 'forward_speed': forward_speed,
+    })
+    ds = helpers.solver().fill_dataset(test_matrix, helpers.small_sphere_body(["Heave"]))
+    assert ds.coords["forward_speed"] == 1.0
+    for kochin in ["kochin_diffraction", "kochin_radiation"]:
+        assert ds[kochin].sizes["theta"] == 2
+        assert np.all(np.isnan(ds[kochin]))
+    for var in ["added_mass", "radiation_damping", "diffraction_force"]:
+        assert np.all(np.isfinite(ds[var]))
+
+
 @pytest.mark.parametrize("water_depth", [np.inf, 4.0])
 def test_kochin_function_and_far_field_potential(water_depth):
     """Asymptotic expression of the potential given in the theory manual (with its generalization to finite depth)."""

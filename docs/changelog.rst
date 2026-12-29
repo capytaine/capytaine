@@ -34,6 +34,7 @@ Bug fixes
 
 * :meth:`~capytaine.bem.solver.BEMSolver.fill_dataset` with a ``theta`` coordinate (and :func:`~capytaine.io.xarray.kochin_data_array`) is not interrupted when the Kochin function cannot be computed for some results (failed resolution, zero or infinite frequency, forward speed, sources not stored).
   NaN is stored for these results and a warning is logged.
+  It also does not fail anymore when the test matrix contains a single non-zero ``forward_speed``.
   :func:`~capytaine.post_pro.kochin.compute_kochin` raises a ``ValueError`` for zero and infinite frequencies.
   It also raises a ``NotImplementedError`` with forward speed, as does :func:`~capytaine.post_pro.mean_drift_force.compute_far_field_mean_drift_force`. The values returned until now (with a warning) were wrong, because the incident wavenumber was used instead of the encounter wavenumber.
 
