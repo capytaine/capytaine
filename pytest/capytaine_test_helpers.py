@@ -111,6 +111,28 @@ def symmetric_meshes():
         "rotation": RotationSymmetricMesh(wedge=sphere.extract_wedge(n=3), n=3),
         # The sector of 60 degrees above the plane xOz, mirrored and rotated three times.
         "dihedral": RotationSymmetricMesh(wedge=ReflectionSymmetricMesh(half=sphere.extract_wedge(n=6), plane="xOz"), n=3),
+        "dihedral_6": RotationSymmetricMesh(wedge=ReflectionSymmetricMesh(half=sphere.extract_wedge(n=12), plane="xOz"), n=6),
+        "reflection_of_rotation": ReflectionSymmetricMesh(half=RotationSymmetricMesh(wedge=sphere.extract_wedge(n=6), n=3), plane="xOz"),
+    }
+
+
+@lru_cache
+def symmetric_spheres():
+    """The same sphere, half immersed, with all kinds of symmetries, for tests of the meshes themselves.
+    Use `immersed_part()` to get a mesh with a waterline (made of 12 edges)."""
+    sphere = cpt.mesh_sphere(radius=1.0, resolution=(6, 12))
+    quarter = sphere.extract_wedge(n=4)
+    third = sphere.extract_wedge(n=3)
+    sixth = sphere.extract_wedge(n=6)
+    return {
+        "reflection_xOz": ReflectionSymmetricMesh(sphere.clipped(origin=(0, 0, 0), normal=(0, 1, 0)), plane="xOz"),
+        "reflection_yOz": ReflectionSymmetricMesh(sphere.clipped(origin=(0, 0, 0), normal=(1, 0, 0)), plane="yOz"),
+        "nested_reflections": ReflectionSymmetricMesh(ReflectionSymmetricMesh(quarter, plane="xOz"), plane="yOz"),
+        "nested_reflections_other_order": ReflectionSymmetricMesh(ReflectionSymmetricMesh(quarter, plane="yOz"), plane="xOz"),
+        "rotation": RotationSymmetricMesh(third, n=3),
+        "rotation_z-": RotationSymmetricMesh(third, n=3, axis="z-"),
+        "dihedral": RotationSymmetricMesh(ReflectionSymmetricMesh(sixth, plane="xOz"), n=3),
+        "reflection_of_rotation": ReflectionSymmetricMesh(RotationSymmetricMesh(sixth, n=3), plane="xOz"),
     }
 
 

@@ -282,14 +282,13 @@ class FloatingBody(_FloatingBodyHydrostaticsMixin, AbstractBody):
         return motion, gradient, second_order
 
     def _dofs_on_waterline(self):
-        """Motion of the dofs at the middles of the edges of the waterline of `self.mesh.merged()`.
+        """Motion of the dofs at the middles of the edges of the waterline of `self.mesh`.
 
         Returns
         -------
         motion: array of shape (nb_dofs, nb_edges_waterline, 3)
         """
-        mesh = self.mesh.merged()  # The waterline data of symmetric meshes is computed on the merged mesh.
-        return np.array([dof.evaluate_motion(mesh, location="waterline") for dof in self.dofs.values()])
+        return np.array([dof.evaluate_motion(self.mesh, location="waterline") for dof in self.dofs.values()])
 
     def _displacement_expansions(self, q):
         """Displacement u = Σ_j q_j δu_j + 1/2 Σ_jk q_j q_k δ²u_jk at the faces centers, and its gradient.
@@ -372,7 +371,7 @@ class FloatingBody(_FloatingBodyHydrostaticsMixin, AbstractBody):
         pressure: DifferenceFrequencyExpansion
             Pressure integrated over the width (along the hull) of the strip between the mean waterline and the
             free surface: force per unit length of waterline, at the middle of the edges of the waterline of
-            `self.mesh.merged()`, with field (nb_edges_waterline,).
+            `self.mesh`, with field (nb_edges_waterline,).
             It is projected on the normals of the faces containing the edges of the waterline.
 
         Returns
@@ -380,10 +379,9 @@ class FloatingBody(_FloatingBodyHydrostaticsMixin, AbstractBody):
         DifferenceFrequencyExpansion
             The generalized forces, with field (nb_dofs,).
         """
-        mesh = self.mesh.merged()  # The waterline data of symmetric meshes is computed on the merged mesh.
         motion = self._dofs_on_waterline()
         # The minus sign is because we want the force of the fluid on the body and not the force of the body on the fluid.
-        normal_dof_amplitude_on_waterline = -np.sum(motion * mesh.waterline_edges_normals, axis=-1) * mesh.length_edges_waterline  # (nb_dofs, nb_edges_waterline)
+        normal_dof_amplitude_on_waterline = -np.sum(motion * self.mesh.waterline_edges_normals, axis=-1) * self.mesh.length_edges_waterline  # (nb_dofs, nb_edges_waterline)
         return (pressure.expand_dims(-2) * normal_dof_amplitude_on_waterline).sum(-1)
 
     def keep_only_dofs(self, *args, **kwargs):

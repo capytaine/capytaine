@@ -241,6 +241,7 @@ def connected_components(mesh):
     """Returns a list of meshes that each corresponds to the a connected component in the original mesh.
     Assumes the mesh is mostly conformal without duplicate vertices.
     """
+    mesh = mesh.merged()  # The vertices on the seams of symmetric meshes are duplicated
     # Get connected vertices
     vertices_components = clustering(mesh.faces)
     # Verification
@@ -253,6 +254,7 @@ def connected_components(mesh):
 
 
 def connected_components_of_waterline(mesh, z=0.0):
+    mesh = mesh.merged()  # The vertices on the seams of symmetric meshes are duplicated
     if np.any(mesh.vertices[:, 2] > z + 1e-8):
         mesh = mesh.immersed_part(free_surface=z)
     fs_vertices_indices = np.where(np.isclose(mesh.vertices[:, 2], z))[0]

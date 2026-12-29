@@ -287,7 +287,7 @@ def test_mean_drift_force_from_exported_pressures_of_fixed_body():
 
     p_wl = mdf["pressure_waterline_total"].transpose("wave_direction", "waterline_edge").values
     h_wl = mdf["relative_elevation_waterline"].transpose("wave_direction", "waterline_edge").values
-    strip_width = h_wl / np.sqrt(1 - body.mesh.merged().waterline_edges_normals[:, 2]**2)
+    strip_width = h_wl / np.sqrt(1 - body.mesh.waterline_edges_normals[:, 2]**2)
     waterline = body.integrate_pressure_on_waterline(Expansion.first_order(p_wl) * Expansion.first_order(strip_width)).coefficients[2]
     for k in range(2):
         for l in range(2):
@@ -463,6 +463,18 @@ def test_near_field_mean_drift_force_of_mirrored_bodies(mesh):
     np.testing.assert_allclose(force[6:], mirror * force[:6], rtol=1e-8, atol=1e-8 * np.abs(force).max())
 
 
+def test_near_field_mean_drift_force_with_rotation_symmetry():
+    mesh = cpt.mesh_sphere(radius=1.0, resolution=(4, 8), axial_symmetry=True).immersed_part()
+    assert isinstance(mesh, cpt.RotationSymmetricMesh)
+    dofs = cpt.rigid_body_dofs(rotation_center=(0.0, 0.0, 0.0))
+    rng = np.random.default_rng(7)
+    motion_amplitude = rng.normal(size=(1, 6)) + 1j * rng.normal(size=(1, 6))
+    force, ref_force = (
+        near_field_mean_drift_force_with_imposed_motion(cpt.FloatingBody(mesh=m, dofs=dofs), motion_amplitude, [np.pi/5]).values
+        for m in [mesh, mesh.merged()])
+    np.testing.assert_allclose(force, ref_force, atol=1e-6 * np.abs(ref_force).max())
+
+
 def roll_pitch_yaw_matrix(angles):
     """Rotation matrix R = R_roll R_pitch R_yaw (same convention as WAMIT)."""
     roll, pitch, yaw = angles
@@ -514,7 +526,7 @@ def test_hydrostatic_force_on_moving_body_against_displaced_mesh():
     dofs_on_waterline = body._dofs_on_waterline()
     vertical_motion_waterline = np.sum(q[:, :, None] * dofs_on_waterline[None, :, :, 2], axis=1)
     pressure_waterline = Expansion.first_order(-rho * g * vertical_motion_waterline / 2)  # mean over the strip
-    strip_width_waterline = Expansion.first_order(-vertical_motion_waterline / np.sqrt(1 - mesh.merged().waterline_edges_normals[:, 2]**2))
+    strip_width_waterline = Expansion.first_order(-vertical_motion_waterline / np.sqrt(1 - mesh.waterline_edges_normals[:, 2]**2))
     force = body.integrate_pressure_on_moving_body(pressure, Expansion.first_order(q)) + body.integrate_pressure_on_waterline(pressure_waterline * strip_width_waterline)
 
     def mean_second_order_force(eps):

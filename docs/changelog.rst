@@ -31,6 +31,21 @@ Bug fixes
 
 * :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
 
+* The vertex indices in ``faces`` of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` used to be wrong, for all the faces but the ones of the first half or wedge.
+  This affected:
+
+  * The resolution with a ``ReflectionSymmetricMesh`` whose half is a ``RotationSymmetricMesh``, which silently returned wrong results.
+    It was documented as not implemented, but recommended by an outdated warning (now removed, see next item).
+    Results computed with such a mesh in versions 3.0 and 3.1 should be recomputed.
+    They are now correct, although only the plane symmetry is used to speed up the computation.
+    The results with the other symmetries were correct.
+
+  * The waterline data (``edges_waterline``, ``waterline_edges_centers``...) and the export to vedo.
+
+  * The connected components of a symmetric mesh made of several separate bodies, which can change the estimate of the first irregular frequency and the lowest position of the lid.
+
+* Remove an outdated warning about :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with ``n>4`` made of a :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh`: this dihedral symmetry is supported for any ``n``. Also fix the examples of nested symmetries in the user manual.
+
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
 
 * Body transformations ``translated``, ``rotated`` or ``mirrored`` used to leave some dofs unchanged.
