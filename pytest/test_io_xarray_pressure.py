@@ -132,6 +132,17 @@ def test_pressure_zero_and_infinite_frequency():
             assert np.all(np.sign(part(values)[nonzero]) == np.sign(part(finite_factor)[nonzero]))
 
 
+def test_pressure_zero_and_infinite_frequency_multibody():
+    both = (helpers.small_sphere_body(["Heave"], name="a")
+            + helpers.small_sphere_body(["Heave"]).translated_x(5.0, name="b"))
+    problems = [cpt.RadiationProblem(body=both, omega=omega, radiating_dof=dof)
+                for omega in [0.0, 1.0, np.inf] for dof in both.dofs]
+    dataset = cpt.assemble_dataset(helpers.solver().solve_all(problems), hydrostatics=False)
+    assert np.all(np.isfinite(dataset["added_mass"].values))
+    assert dataset["pressure_hull_radiation"].sizes["omega"] == 3
+    assert np.allclose(dataset["pressure_hull_radiation"].sel(omega=0.0).values, 0.0)
+
+
 #######################################################################
 #                 LinearPotentialFlowResult.pressure_on_hull          #
 #######################################################################

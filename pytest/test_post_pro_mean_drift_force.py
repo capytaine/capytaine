@@ -443,12 +443,14 @@ def test_near_field_mean_drift_force_of_multibody_of_single_body():
     np.testing.assert_allclose(multibody_force.values, force.values, rtol=1e-10, atol=1e-10)
 
 
-def test_near_field_mean_drift_force_of_mirrored_bodies():
+@pytest.mark.parametrize("mesh", [
+    cpt.mesh_parallelepiped(size=(1.0, 1.2, 1.0), resolution=(3, 3, 3), center=(-2.0, 0.1, -0.5)).immersed_part(),
+    helpers.small_sphere_mesh().translated((-2.0, 0.1, 0.0)),
+], ids=["box", "sphere"])
+def test_near_field_mean_drift_force_of_mirrored_bodies(mesh):
     # Two bodies mirror images of each other through the plane yOz, with waves along y:
     # the problem is symmetric, so the forces on the two bodies are mirror images of each other,
     # interactions and second-order motion of each body included.
-    # Planar faces: the first-order interactions of meshes with non-planar faces (e.g. a sphere) are only symmetric up to ~1e-4.
-    mesh = cpt.mesh_parallelepiped(size=(1.0, 1.2, 1.0), resolution=(3, 3, 3), center=(-2.0, 0.1, -0.5)).immersed_part()
     a = cpt.FloatingBody(mesh=mesh, dofs=cpt.rigid_body_dofs(rotation_center=(-2.0, 0.0, -0.2)), name="a")
     b = cpt.FloatingBody(mesh=mesh.mirrored("yOz"), dofs=cpt.rigid_body_dofs(rotation_center=(2.0, 0.0, -0.2)), name="b")
     # Under the mirror symmetry x -> -x, the translations transform as vectors and the rotations as pseudo-vectors.

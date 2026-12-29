@@ -181,6 +181,26 @@ def test_mirrored():
     assert np.allclose(mesh3.faces_normals, np.array([[0.0, 0.0, 1.0]]))
 
 
+@pytest.mark.parametrize("plane", ["xOz", "yOz"])
+def test_mirrored_non_planar_quad(plane):
+    v = np.array([[1.0, 0.5, -1.0], [2.0, 0.5, -1.3], [2.0, 1.5, -1.0], [1.0, 1.7, -1.5]])
+    mesh = Mesh(vertices=v, faces=[[0, 1, 2, 3]], auto_check=False)
+    mirrored = mesh.mirrored(plane)
+    reflection = np.array([1.0, -1.0, 1.0]) if plane == "xOz" else np.array([-1.0, 1.0, 1.0])
+    np.testing.assert_allclose(mirrored.faces_centers, mesh.faces_centers * reflection, rtol=1e-14)
+    np.testing.assert_allclose(mirrored.faces_normals, mesh.faces_normals * reflection, rtol=1e-14)
+    np.testing.assert_allclose(mirrored.faces_areas, mesh.faces_areas, rtol=1e-14)
+    np.testing.assert_allclose(mirrored.faces_radiuses, mesh.faces_radiuses, rtol=1e-14)
+
+
+def test_radius_does_not_depend_on_first_vertex():
+    # Planar trapezoid, whose vertices are not all at the same distance from the center
+    v = np.array([[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [2.0, 1.0, 0.0], [1.0, 1.0, 0.0]])
+    radii = [Mesh(vertices=v, faces=[list(np.roll([0, 1, 2, 3], k))]).faces_radiuses[0] for k in range(4)]
+    center = Mesh(vertices=v, faces=[[0, 1, 2, 3]]).faces_centers[0]
+    np.testing.assert_allclose(radii, np.linalg.norm(v - center, axis=1).max())
+
+
 def test_add_meshes():
     mesh1 = Mesh.from_list_of_faces(
         [
