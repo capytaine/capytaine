@@ -245,7 +245,7 @@ class RotationDof(AbstractDof):
         direction = self.direction @ Q.T
         if np.linalg.det(Q) < 0:
             # The rotation axis is a pseudo-vector: its sign changes under a reflection.
-            direction = 0 - direction  # and not `-direction`, to avoid -0.0
+            direction = -direction
         return RotationDof(rotation_center=self.rotation_center @ Q.T + shift, direction=direction)
 
     def evaluate_motion_at_points(self, points: np.ndarray) -> np.ndarray:
@@ -376,16 +376,6 @@ class DofOnSubmesh(AbstractDof):
         return self._evaluate_on_submesh(evaluate, (3, 3), mesh, location, other)
 
 
-# The two functions below are not closures in `CustomDof.transformed` in order to be picklable.
-
-def _transformed_motion(motion, Q, shift, point):
-    return Q @ np.asarray(motion((point - shift) @ Q))
-
-
-def _transformed_gradient_of_motion(gradient_of_motion, Q, shift, point):
-    return Q @ np.asarray(gradient_of_motion((point - shift) @ Q)) @ Q.T
-
-
 class CustomDof(AbstractDof):
     """Defines a custom dof with the same interface as the other AbstractDof.
     To be used for elastic dofs. Only first-order motion can be defined this way for now.
@@ -412,10 +402,13 @@ class CustomDof(AbstractDof):
         return f"CustomDof(motion={self.motion}{grad})"
 
     def transformed(self, Q, shift) -> CustomDof:
-        gradient_of_motion = None
-        if self.gradient_of_motion is not None:
-            gradient_of_motion = partial(_transformed_gradient_of_motion, self.gradient_of_motion, Q, shift)
-        return CustomDof(partial(_transformed_motion, self.motion, Q, shift), gradient_of_motion)
+        def motion(point):
+            return Q @ np.asarray(self.motion((point - shift) @ Q))
+
+        def gradient_of_motion(point):
+            return Q @ np.asarray(self.gradient_of_motion((point - shift) @ Q)) @ Q.T
+
+        return CustomDof(motion, gradient_of_motion if self.gradient_of_motion is not None else None)
 
     def evaluate_motion_at_points(self, points: np.ndarray) -> np.ndarray:
         flat_points = points.reshape(-1, 3)

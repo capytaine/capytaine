@@ -497,14 +497,7 @@ class FloatingBody(_FloatingBodyHydrostaticsMixin, AbstractBody):
         new_dofs = {}
         for name, dof in self.dofs.items():
             if isinstance(dof, AbstractDof):
-                try:
-                    new_dofs[name] = dof.transformed(Q, shift)
-                except NotImplementedError:
-                    if np.linalg.det(Q) < 0:
-                        raise
-                    LOG.warning(f"The dof {name} of {self.__short_str__()} is left unchanged by the transformation "
-                                f"of the body, because {type(dof).__name__} does not implement `transformed`.")
-                    new_dofs[name] = dof
+                new_dofs[name] = dof.transformed(Q, shift)
             else:
                 # dof is an array or array-like of the motion of each face
                 new_dofs[name] = np.asarray(dof) @ Q.T
@@ -513,10 +506,11 @@ class FloatingBody(_FloatingBodyHydrostaticsMixin, AbstractBody):
     def mirrored(self, plane: Literal['xOz', 'yOz'], *, name=None) -> "FloatingBody":
         """Return the mirror image of the body.
 
-        The motion of each dof is also mirrored. For instance, after a reflection through the plane yOz,
-        Surge is a translation towards -x, Pitch and Yaw are rotations around -y and -z,
-        while Sway, Heave and Roll keep their direction.
-        Set new dofs on the mirrored body to use the usual axes.
+        All the dofs are mirrored with the body, including the rotation centers.
+        For instance, the mirror images through the plane yOz of the rigid body dofs are:
+
+        - for Surge, Sway and Heave, translations towards -x, +y and +z,
+        - for Roll, Pitch and Yaw, rotations around +x, -y and -z.
         """
         if plane == "xOz":
             R = np.diag([1, -1, 1])

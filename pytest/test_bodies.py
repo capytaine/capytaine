@@ -188,18 +188,15 @@ def test_mirrored_multibody():
         np.testing.assert_allclose(motion_of_dof(mirrored, name), motion_of_dof(both, name) * [-1, 1, 1], atol=1e-12, err_msg=name)
 
 
-def test_transform_unsupported_dof(caplog):
+def test_transform_unsupported_dof():
     class MyDof(AbstractDof):
         def evaluate_motion_at_points(self, points):
             return np.ones_like(points)
 
-    dof = MyDof()
-    body = cpt.FloatingBody(mesh=helpers.small_sphere_mesh(), dofs={"my_dof": dof})
-    with caplog.at_level("WARNING"):
-        assert body.translated_x(1.0).dofs["my_dof"] is dof
-    assert "left unchanged" in caplog.text
-    with pytest.raises(NotImplementedError, match="MyDof"):
-        body.mirrored("yOz")
+    body = cpt.FloatingBody(mesh=helpers.small_sphere_mesh(), dofs={"my_dof": MyDof()})
+    for transform in [lambda b: b.translated_x(1.0), lambda b: b.rotated_z(1.0), lambda b: b.mirrored("yOz")]:
+        with pytest.raises(NotImplementedError, match="MyDof"):
+            transform(body)
 
 
 def test_transform_with_lid():
