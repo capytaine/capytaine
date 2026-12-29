@@ -49,7 +49,7 @@ Bug fixes
    * Fix several transformations of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh`, which silently returned a wrong mesh:
 
      * a ``RotationSymmetricMesh`` was not moved by a translation along ``y`` with a negative value, such as ``translated_y(-10.0)``;
-     * clipping a ``ReflectionSymmetricMesh`` with a vertical plane parallel to its symmetry plane returned the whole mesh or an empty mesh, and the symmetry was lost when clipping with a vertical plane orthogonal to it. Clipping with an horizontal plane, such as with ``immersed_part``, was correct;
+     * clipping a ``ReflectionSymmetricMesh`` with a vertical plane parallel to its symmetry plane returned the whole mesh or an empty mesh, and the symmetry was lost when clipping with a vertical plane orthogonal to it. Clipping with an horizontal plane, such as with ``immersed_part``, was correct (:issue:`1018`);
      * the metadata of the faces were associated with the wrong faces when joining nested symmetric meshes;
      * the argument ``name`` of ``copy`` was ignored.
 
