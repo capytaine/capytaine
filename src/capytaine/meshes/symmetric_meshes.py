@@ -26,39 +26,19 @@ from .meshes import Mesh
 LOG = logging.getLogger(__name__)
 
 
-def _join_parts(meshes, parts, nb_parts):
-    """Join the reference parts (halves or wedges) of several meshes with the same symmetry.
+def _join_metadata(meshes, masks):
+    """Metadata of a joined mesh, given the masks of its faces coming from each of the initial meshes.
 
-    The faces of the joined part are not always in the order of the faces of the parts one after the other,
-    for instance when the parts are themselves symmetric. The metadata need to be reordered accordingly.
-
-    Parameters
-    ----------
-    meshes: list of symmetric meshes
-    parts: list of AbstractMesh
-        The half or the wedge of each mesh
-    nb_parts: int
-        Number of copies of the part in each mesh, all with their faces in the same order
-
-    Returns
-    -------
-    AbstractMesh, list of arrays, dict of arrays
-        The joined part, the masks of its faces coming from each part, and the metadata of the whole joined mesh.
+    When joining symmetric meshes, the faces of the initial meshes are interleaved,
+    but the faces of each of them stay in the same order.
     """
-    offsets = np.cumsum([0] + [part.nb_faces for part in parts])
-    parts = [part.with_metadata(_index_before_joining=np.arange(start, stop))
-             for part, start, stop in zip(parts, offsets[:-1], offsets[1:])]
-    joined_part, masks = parts[0].join_meshes(*parts[1:], return_masks=True)
-    joined_part, order = joined_part.pop_metadata("_index_before_joining")
-
     faces_metadata = {}
     for k in AbstractMesh._common_metadata_keys(*meshes):
-        metadata_per_part = [np.split(m.faces_metadata[k], nb_parts) for m in meshes]
-        faces_metadata[k] = np.concatenate([
-            np.concatenate([metadata[i_part] for metadata in metadata_per_part])[order]
-            for i_part in range(nb_parts)
-        ])
-    return joined_part, masks, faces_metadata
+        values = np.concatenate([m.faces_metadata[k] for m in meshes])
+        faces_metadata[k] = np.empty_like(values)
+        for m, mask in zip(meshes, masks):
+            faces_metadata[k][mask] = m.faces_metadata[k]
+    return faces_metadata
 
 
 class ReflectionSymmetricMesh(AbstractMesh):
@@ -227,17 +207,18 @@ class ReflectionSymmetricMesh(AbstractMesh):
     ) -> Union[ReflectionSymmetricMesh, Mesh]:
         if (all(isinstance(m, ReflectionSymmetricMesh) for m in meshes) and
             all(m.plane == self.plane for m in meshes)):
-                joined_halves, half_masks, faces_metadata = _join_parts([self, *meshes], [m.half for m in [self, *meshes]], 2)
+                joined_halves, half_masks = self.half.join_meshes(*[m.half for m in meshes], return_masks=True)
+                masks = [np.tile(mask, 2) for mask in half_masks]
 
                 joined_mesh = ReflectionSymmetricMesh(
                         half=joined_halves,
                         plane=self.plane,
-                        faces_metadata=faces_metadata,
+                        faces_metadata=_join_metadata([self, *meshes], masks),
                         name=name,
                         )
 
                 if return_masks:
-                    return joined_mesh, [np.concatenate([mask]*2) for mask in half_masks]
+                    return joined_mesh, masks
                 else:
                     return joined_mesh
 
@@ -567,18 +548,19 @@ class RotationSymmetricMesh(AbstractMesh):
             all(m.n == self.n for m in meshes) and
             # With opposite axes, the wedges are not in the same order.
             all(m.axis == self.axis for m in meshes)):
-                joined_wedges, wedges_masks, faces_metadata = _join_parts([self, *meshes], [m.wedge for m in [self, *meshes]], self.n)
+                joined_wedges, wedges_masks = self.wedge.join_meshes(*[m.wedge for m in meshes], return_masks=True)
+                masks = [np.tile(mask, self.n) for mask in wedges_masks]
 
                 joined_mesh = RotationSymmetricMesh(
                         wedge=joined_wedges,
                         n=self.n,
                         axis=self.axis,
-                        faces_metadata=faces_metadata,
+                        faces_metadata=_join_metadata([self, *meshes], masks),
                         name=name,
                         )
 
                 if return_masks:
-                    return joined_mesh, [np.concatenate([mask]*self.n) for mask in wedges_masks]
+                    return joined_mesh, masks
                 else:
                     return joined_mesh
 
