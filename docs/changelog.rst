@@ -29,6 +29,13 @@ Bug fixes
 
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
 
+* Body transformations ``translated``, ``rotated`` or ``mirrored`` used to leave some dofs unchanged.
+  Dofs are now consistently always updated.
+  For instance, after mirroring through ``yOz``, ``Surge`` becomes the translation towards :math:``-x``.
+  A ``NotImplementedError`` is raised if some dof can't be transformed.
+  User-defined subclasses of ``AbstractDof`` should implement the method ``transformed`` to allow body transformations with their dof.
+  Also :meth:`FloatingBody.mirrored <capytaine.bodies.bodies.FloatingBody.mirrored>` now accepts a ``name`` like the other transformations.
+
 * Exporting pressure (resp. sources or potential) field in the dataset does not fail when zero or infinite frequency is in the test matrix.
   Exported values are zero or infinity (keeping the sign of the real and imaginary parts). The fields :math:`p/\omega^2` (resp. :math:`\sigma/\omega` or :math:`\phi/\omega`) have a finite value (see also :doc:`post_pro` and example B8), but they are still not automatically exported in the dataset. (:issue:`1008`, :pull:`1014`)
 

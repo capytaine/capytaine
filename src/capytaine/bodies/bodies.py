@@ -492,80 +492,61 @@ class FloatingBody(_FloatingBodyHydrostaticsMixin, AbstractBody):
 
         return arbitrary_array
 
-    def mirrored(self, plane: Literal['xOz', 'yOz']) -> "FloatingBody":
+    def _transformed_dofs(self, Q, shift):
+        """The dofs following the body when it is moved by the isometry `x -> Q @ x + shift`."""
+        new_dofs = {}
+        for name, dof in self.dofs.items():
+            if isinstance(dof, AbstractDof):
+                new_dofs[name] = dof.transformed(Q, shift)
+            else:
+                # dof is an array or array-like of the motion of each face
+                new_dofs[name] = np.asarray(dof) @ Q.T
+        return new_dofs
+
+    def mirrored(self, plane: Literal['xOz', 'yOz'], *, name=None) -> "FloatingBody":
+        """Return the mirror image of the body.
+
+        All the dofs are mirrored with the body, including the rotation centers.
+        For instance, the mirror images through the plane yOz of the rigid body dofs are:
+
+        - for Surge, Sway and Heave, translations towards -x, +y and +z,
+        - for Roll, Pitch and Yaw, rotations around +x, -y and -z.
+        """
         if plane == "xOz":
-            mirrored_coord = 1
+            R = np.diag([1, -1, 1])
         elif plane == "yOz":
-            mirrored_coord = 0
+            R = np.diag([-1, 1, 1])
         else:
             raise ValueError(f"Unsupported value for plane: {plane}")
-        def mirror(p):
-            if isinstance(p, TranslationDof):
-                return TranslationDof(
-                    direction=mirror(p.direction),
-                )
-            if isinstance(p, RotationDof):
-                return RotationDof(
-                    rotation_center=mirror(p.rotation_center),
-                    direction=mirror(p.direction),
-                )
-            elif isinstance(p, np.ndarray):
-                mirrored_p = p.copy()
-                mirrored_p[..., mirrored_coord] *= -1
-                return p
-        mirrored_dofs = {k: mirror(v) for k,v in self.dofs.items()}
-        mirrored_self = FloatingBody(
+        return FloatingBody(
             mesh=self.mesh.mirrored(plane),
             lid_mesh=self.lid_mesh.mirrored(plane) if self.lid_mesh is not None else None,
-            dofs=mirrored_dofs,
-            center_of_mass=mirror(self.center_of_mass) if self.center_of_mass is not None else None,
-            mass=self.mass,
-            )
-        return mirrored_self
-
-    def translated(self, shift, *, name=None) -> "FloatingBody":
-        shift = np.asarray(shift)
-        def translate_dof(d):
-            if isinstance(d, RotationDof):
-                return RotationDof(
-                    rotation_center=d.rotation_center + shift,
-                    direction=d.direction,
-                )
-            else:
-                return d
-
-        translated_self = FloatingBody(
-            mesh=self.mesh.translated(shift),
-            lid_mesh=self.lid_mesh.translated(shift) if self.lid_mesh is not None else None,
-            dofs={k: translate_dof(v) for k, v in self.dofs.items()},
-            center_of_mass=self.center_of_mass + shift if self.center_of_mass is not None else None,
-            mass=self.mass,
-            name=name
-            )
-        return translated_self
-
-    def rotated_with_matrix(self, R, *, name=None) -> "FloatingBody":
-        def rotate_dof(d):
-            if isinstance(d, TranslationDof):
-                return TranslationDof(
-                    direction=d.direction @ R.T,
-                        )
-            elif isinstance(d, RotationDof):
-                return RotationDof(
-                    rotation_center=d.rotation_center @ R.T,
-                    direction=d.direction @ R.T,
-                )
-            else:
-                return d
-        rotated_self = FloatingBody(
-            mesh=self.mesh.rotated_with_matrix(R),
-            lid_mesh=self.lid_mesh.rotated_with_matrix(R) if self.lid_mesh is not None else None,
-            dofs={k: rotate_dof(v) for k, v in self.dofs.items()},
+            dofs=self._transformed_dofs(R, np.zeros(3)),
             center_of_mass=self.center_of_mass @ R.T if self.center_of_mass is not None else None,
             mass=self.mass,
             name=name
             )
-        return rotated_self
+
+    def translated(self, shift, *, name=None) -> "FloatingBody":
+        shift = np.asarray(shift)
+        return FloatingBody(
+            mesh=self.mesh.translated(shift),
+            lid_mesh=self.lid_mesh.translated(shift) if self.lid_mesh is not None else None,
+            dofs=self._transformed_dofs(np.eye(3, dtype=int), shift),
+            center_of_mass=self.center_of_mass + shift if self.center_of_mass is not None else None,
+            mass=self.mass,
+            name=name
+            )
+
+    def rotated_with_matrix(self, R, *, name=None) -> "FloatingBody":
+        return FloatingBody(
+            mesh=self.mesh.rotated_with_matrix(R),
+            lid_mesh=self.lid_mesh.rotated_with_matrix(R) if self.lid_mesh is not None else None,
+            dofs=self._transformed_dofs(R, np.zeros(3)),
+            center_of_mass=self.center_of_mass @ R.T if self.center_of_mass is not None else None,
+            mass=self.mass,
+            name=name
+            )
 
     def _apply_on_mesh(self, func, args, kwargs):
         mesh_with_ids = self.mesh.with_metadata(origin_panel=np.arange(self.mesh.nb_faces))
