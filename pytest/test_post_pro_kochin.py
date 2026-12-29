@@ -64,6 +64,9 @@ def test_kochin_array_diffraction_with_forward_speed():
     assert "kochin_diffraction" in kds_diff
     assert "kochin_radiation" not in kds_diff
     assert kds_diff.sizes == ({'wavelength': 1, 'wave_direction': 1, 'forward_speed': 2, 'theta': 3})
+    # The Kochin function is not implemented with forward speed
+    assert np.all(np.isfinite(kds_diff["kochin_diffraction"].sel(forward_speed=0.0)))
+    assert np.all(np.isnan(kds_diff["kochin_diffraction"].sel(forward_speed=1.0)))
 
 def test_kochin_array_radiation_with_forward_speed():
     body = helpers.small_sphere_body(["Heave"])
@@ -74,6 +77,9 @@ def test_kochin_array_radiation_with_forward_speed():
     assert "kochin_diffraction" not in kds_rad
     assert "kochin_radiation" in kds_rad
     assert kds_rad.sizes == ({'wavelength': 1, 'radiating_dof': 1, 'forward_speed': 2, 'theta': 3})
+    # The Kochin function is not implemented with forward speed
+    assert np.all(np.isfinite(kds_rad["kochin_radiation"].sel(forward_speed=0.0)))
+    assert np.all(np.isnan(kds_rad["kochin_radiation"].sel(forward_speed=1.0)))
 
 def test_kochin_array_both_radiation_and_diffraction_with_forward_speed():
     body = helpers.small_sphere_body(["Heave"])
@@ -184,3 +190,37 @@ def test_kochin_array_without_sources(caplog):
     assert "for 2 result(s)" in kochin_warnings[0].message
     assert "cannot been found" in kochin_warnings[0].message
     assert np.all(np.isnan(kds["kochin_radiation"].values))
+
+
+def test_kochin_function_with_forward_speed():
+    body = helpers.small_sphere_body(["Heave"])
+    result = helpers.solver().solve(cpt.DiffractionProblem(body=body, omega=1.0, wave_direction=0.0, forward_speed=1.0))
+    with pytest.raises(NotImplementedError, match="forward speed"):
+        cpt.post_pro.compute_kochin(result, 0.0)
+
+
+@pytest.mark.parametrize("forward_speed", [[1.0], [0.0, 1.0]])
+def test_fill_dataset_with_kochin_functions_and_forward_speed(forward_speed, monkeypatch):
+    solver = helpers.solver()
+    monkeypatch.setattr(solver, "solve_all", lambda *args, **kwargs: pytest.fail("The error should be raised before the resolution"))
+    test_matrix = xr.Dataset(coords={
+        'omega': [1.0], 'theta': [0.0, pi/2], 'wave_direction': [0.0], 'radiating_dof': ["Heave"], 'forward_speed': forward_speed,
+    })
+    with pytest.raises(NotImplementedError, match="forward speed"):
+        solver.fill_dataset(test_matrix, helpers.small_sphere_body(["Heave"]))
+
+
+@pytest.mark.parametrize("water_depth", [np.inf, 4.0])
+def test_kochin_function_and_far_field_potential(water_depth):
+    """Asymptotic expression of the potential given in the theory manual (with its generalization to finite depth)."""
+    body = helpers.small_sphere_body(["Surge"])
+    solver = helpers.solver()
+    result = solver.solve(cpt.RadiationProblem(body=body, wavenumber=1.0, water_depth=water_depth, radiating_dof="Surge"))
+    k, h = 1.0, water_depth
+    theta = np.array([0.0, 1.0, 2.5])
+    rho = 1000.0
+    points = np.stack([rho*np.cos(theta), rho*np.sin(theta), np.zeros(3)], axis=1)
+    depth_factor = 1.0 if h == np.inf else 1/(np.tanh(k*h) + k*h/np.cosh(k*h)**2)
+    kochin = cpt.post_pro.compute_kochin(result, theta)
+    expected = -2*np.sqrt(2*pi*k/rho) * np.exp(1j*k*rho) * np.exp(1j*pi/4) * kochin * depth_factor
+    np.testing.assert_allclose(solver.compute_potential(points, result), expected, rtol=1e-2)

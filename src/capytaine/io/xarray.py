@@ -388,8 +388,8 @@ def kochin_data_array(results: Sequence[LinearPotentialFlowResult],
     """Compute the Kochin function for a list of results and fills a dataset.
 
     The computation does not stop when the Kochin function of a result cannot
-    be computed (e.g. failed resolution, zero or infinite frequency, sources
-    not stored): NaN is stored instead and a warning is logged.
+    be computed (e.g. failed resolution, zero or infinite frequency, forward
+    speed, sources not stored): NaN is stored instead and a warning is logged.
 
     .. seealso::
         :meth:`~capytaine.post_pro.kochin.compute_kochin`

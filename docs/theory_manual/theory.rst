@@ -500,7 +500,7 @@ Far-field coefficients
 
 Far from the floating body, the potential of an infinite depth problem can be written as
 
-.. math:: \Phi(x) \sim - \sqrt{\frac{2 \pi k}{\rho(x)}} e^{k x_3} H(\theta(x)) e^{i k \rho(x)} e^{i \pi/4} + O\left(\frac{1}{\rho(x)}\right)
+.. math:: \Phi(x) \sim - 2 \sqrt{\frac{2 \pi k}{\rho(x)}} e^{k x_3} H(\theta(x)) e^{i k \rho(x)} e^{i \pi/4} + O\left(\frac{1}{\rho(x)}\right)
 
 where :math:`\rho(x)` and :math:`\theta(x)` are the cylindrical coordinates of :math:`x` and :math:`H` is the so-called Kochin function which can be computed as
 
@@ -526,11 +526,11 @@ where :math:`\rho(x)` and :math:`\theta(x)` are the cylindrical coordinates of :
 
    which can be rewritten as
 
-   .. math:: - 4 \pi G(x, \xi) \sim \sqrt{\frac{2 \pi k}{\rho(x)}} e^{k z + i k (\rho(x) - (\xi_1 \cos\theta(x) + \xi_2 \sin\theta(x))} e^{i\pi/4} + O\left(\frac{1}{\rho(x)}\right)
+   .. math:: - 4 \pi G(x, \xi) \sim 2 \sqrt{\frac{2 \pi k}{\rho(x)}} e^{k z + i k (\rho(x) - (\xi_1 \cos\theta(x) + \xi_2 \sin\theta(x)))} e^{i\pi/4} + O\left(\frac{1}{\rho(x)}\right)
 
    Incorporating into the source representation :eq:`potential_representation`, we have
 
-   .. math:: \Phi \sim - e^{k x_3} e^{ik\rho(x)} e^{i \pi/4} \sqrt{\frac{2\pi k}{\rho(x)}} \underbrace{\frac{1}{4\pi} \int_\Gamma \sigma(\xi) e^{k \xi_3} e^{-ik(\xi_1 \cos \theta + \xi_2 \sin \theta))} d\xi}_{H(\theta)}
+   .. math:: \Phi \sim - 2 e^{k x_3} e^{ik\rho(x)} e^{i \pi/4} \sqrt{\frac{2\pi k}{\rho(x)}} \underbrace{\frac{1}{4\pi} \int_\Gamma \sigma(\xi) e^{k \xi_3} e^{-ik(\xi_1 \cos \theta + \xi_2 \sin \theta))} d\xi}_{H(\theta)}
 
 
 Capytaine computes the Kochin function in finite depth as

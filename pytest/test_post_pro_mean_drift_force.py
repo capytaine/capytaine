@@ -186,6 +186,13 @@ def test_caisson():
     assert np.isclose(mdf_nf[..., 4], target_my, rtol=4e-1)
 
 
+@pytest.mark.parametrize("forward_speed", [1.0, [0.0, 1.0]])
+def test_far_field_mean_drift_force_with_forward_speed(forward_speed):
+    dataset = xr.Dataset(coords={"forward_speed": forward_speed})
+    with pytest.raises(NotImplementedError, match="forward speed"):
+        cpt.compute_far_field_mean_drift_force(dataset, rao=None)
+
+
 def test_symmetry_mean_drift_force():
     mesh = cpt.mesh_parallelepiped().immersed_part()
     mesh_sym = cpt.mesh_parallelepiped(reflection_symmetry=True).immersed_part()
