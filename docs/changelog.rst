@@ -25,7 +25,7 @@ Bug fixes
 
 * Fix :func:`~capytaine.io.wamit.export_to_wamit` writing the transpose of the added mass and radiation damping matrices in the ``.1`` file: the ``I`` column is now the influenced dof and the ``J`` column the radiating dof, as in WAMIT. These matrices are symmetric in theory, so for a solver output the error was limited to their small numerical asymmetry. (:issue:`1006`)
 
-* The hydrostatics of a body with a :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` are not missing anymore from the dataset returned by :meth:`~capytaine.bem.solver.BEMSolver.fill_dataset` and :func:`~capytaine.io.xarray.assemble_dataset`. They were skipped with a warning, because a :class:`~capytaine.bodies.multibodies.Multibody` made of a single such body could not be defined.
+* :class:`~capytaine.bodies.multibodies.Multibody` composed of a single :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` could not be defined, causing issues when filling datasets even for single body problems.
 
 * Joining two :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with opposite axes, such as a mesh and a mirrored one, discards the symmetry (with a warning). The metadata of the second mesh were associated with the wrong faces.
 
