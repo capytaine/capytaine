@@ -25,26 +25,35 @@ Bug fixes
 
 * Fix :func:`~capytaine.io.wamit.export_to_wamit` writing the transpose of the added mass and radiation damping matrices in the ``.1`` file: the ``I`` column is now the influenced dof and the ``J`` column the radiating dof, as in WAMIT. These matrices are symmetric in theory, so for a solver output the error was limited to their small numerical asymmetry. (:issue:`1006`)
 
-* :class:`~capytaine.bodies.multibodies.Multibody` composed of a single :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` could not be defined, causing issues when filling datasets even for single body problems.
-
-* Joining two :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with opposite axes, such as a mesh and a mirrored one, discards the symmetry (with a warning). The metadata of the second mesh were associated with the wrong faces.
-
 * :func:`~capytaine.io.xarray.save_dataset_as_netcdf` stores the name of a single body as a char array instead of a scalar string, which could not be read by some third-party tools such as BEMRosetta.
 
-* The vertex indices in ``faces`` of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` used to be wrong, for all the faces but the ones of the first half or wedge.
-  This affected:
+* **Symmetries**
 
-  * The resolution with a ``ReflectionSymmetricMesh`` whose half is a ``RotationSymmetricMesh``, which silently returned wrong results.
-    It was documented as not implemented, but recommended by an outdated warning (now removed, see next item).
-    Results computed with such a mesh in versions 3.0 and 3.1 should be recomputed.
-    They are now correct, although only the plane symmetry is used to speed up the computation.
-    The results with the other symmetries were correct.
+   * The vertex indices in ``faces`` of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` used to be wrong, for all the faces but the ones of the first half or wedge.
+     This affected:
 
-  * The waterline data (``edges_waterline``, ``waterline_edges_centers``...) and the export to vedo.
+     * The resolution with a ``ReflectionSymmetricMesh`` whose half is a ``RotationSymmetricMesh``, which silently returned wrong results.
+       It was documented as not implemented, but recommended by an outdated warning (now removed, see below).
+       Results computed with such a mesh in versions 3.0 and 3.1 should be recomputed.
+       They are now correct, although only the plane symmetry is used to speed up the computation.
+       The results with the other symmetries were correct.
 
-  * The connected components of a symmetric mesh made of several separate bodies, which can change the estimate of the first irregular frequency and the lowest position of the lid.
+     * The waterline data (``edges_waterline``, ``waterline_edges_centers``...) and the export to vedo.
 
-* Remove an outdated warning about :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with ``n>4`` made of a :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh`: this dihedral symmetry is supported for any ``n``. Also fix the examples of nested symmetries in the user manual.
+     * The connected components of a symmetric mesh made of several separate bodies, which can change the estimate of the first irregular frequency and the lowest position of the lid.
+
+   * :class:`~capytaine.bodies.multibodies.Multibody` composed of a single :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` could not be defined, causing issues when filling datasets even for single body problems.
+
+   * Joining two :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with opposite axes, such as a mesh and a mirrored one, discards the symmetry (with a warning). The metadata of the second mesh were associated with the wrong faces.
+
+   * Fix several transformations of :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh` and :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh`, which silently returned a wrong mesh:
+
+     * a ``RotationSymmetricMesh`` was not moved by a translation along ``y`` with a negative value, such as ``translated_y(-10.0)``;
+     * clipping a ``ReflectionSymmetricMesh`` with a vertical plane parallel to its symmetry plane returned the whole mesh or an empty mesh, and the symmetry was lost when clipping with a vertical plane orthogonal to it. Clipping with an horizontal plane, such as with ``immersed_part``, was correct (:issue:`1018`);
+     * the metadata of the faces were associated with the wrong faces when joining nested symmetric meshes;
+     * the argument ``name`` of ``copy`` was ignored.
+
+   * Remove an outdated warning about :class:`~capytaine.meshes.symmetric_meshes.RotationSymmetricMesh` with ``n>4`` made of a :class:`~capytaine.meshes.symmetric_meshes.ReflectionSymmetricMesh`: this dihedral symmetry is supported for any ``n``. Also fix the examples of nested symmetries in the user manual.
 
 * No warning suggesting to use infinite depth in deep water for infinite frequency (zero wavelength).
 

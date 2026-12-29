@@ -26,6 +26,21 @@ from .meshes import Mesh
 LOG = logging.getLogger(__name__)
 
 
+def _join_metadata(meshes, masks):
+    """Metadata of a joined mesh, given the masks of its faces coming from each of the initial meshes.
+
+    When joining symmetric meshes, the faces of the initial meshes are interleaved,
+    but the faces of each of them stay in the same order.
+    """
+    faces_metadata = {}
+    for k in AbstractMesh._common_metadata_keys(*meshes):
+        values = np.concatenate([m.faces_metadata[k] for m in meshes])
+        faces_metadata[k] = np.empty_like(values)
+        for m, mask in zip(meshes, masks):
+            faces_metadata[k][mask] = m.faces_metadata[k]
+    return faces_metadata
+
+
 class ReflectionSymmetricMesh(AbstractMesh):
     """A mesh with reflection symmetry across a plane.
 
@@ -192,30 +207,13 @@ class ReflectionSymmetricMesh(AbstractMesh):
     ) -> Union[ReflectionSymmetricMesh, Mesh]:
         if (all(isinstance(m, ReflectionSymmetricMesh) for m in meshes) and
             all(m.plane == self.plane for m in meshes)):
-                if return_masks:
-                    joined_halves, half_masks = self.half.join_meshes(
-                        *[m.half for m in meshes],
-                        return_masks=True
-                    )
-                    masks = [np.concatenate([half_mask, half_mask]) for half_mask in half_masks]
-                else:
-                    joined_halves = self.half.join_meshes(
-                        *[m.half for m in meshes],
-                        return_masks=False
-                    )
-
-                all_meshes = [self, *meshes]
-                faces_metadata = {k: np.concatenate(
-                    [m.faces_metadata[k][:m.nb_faces//2] for m in all_meshes]
-                    + [m.faces_metadata[k][m.nb_faces//2:] for m in all_meshes],
-                    axis=0
-                    )
-                                  for k in AbstractMesh._common_metadata_keys(*all_meshes)}
+                joined_halves, half_masks = self.half.join_meshes(*[m.half for m in meshes], return_masks=True)
+                masks = [np.tile(mask, 2) for mask in half_masks]
 
                 joined_mesh = ReflectionSymmetricMesh(
                         half=joined_halves,
                         plane=self.plane,
-                        faces_metadata=faces_metadata,
+                        faces_metadata=_join_metadata([self, *meshes], masks),
                         name=name,
                         )
 
@@ -265,7 +263,7 @@ class ReflectionSymmetricMesh(AbstractMesh):
                 half=self.half.copy(),
                 plane=self.plane,
                 faces_metadata=faces_metadata,
-                name=self.name)
+                name=name)
 
     @lru_cache
     def merged(self, name=None) -> Mesh:
@@ -278,8 +276,9 @@ class ReflectionSymmetricMesh(AbstractMesh):
         )
 
     def clipped(self, *, origin, normal, name=None) -> Union[ReflectionSymmetricMesh, Mesh]:
-        if ((self.plane == 'xOz' and abs(normal[0]) < 1e-12)
-            or(self.plane == 'yOz' and abs(normal[1]) < 1e-12)):
+        if ((self.plane == 'xOz' and abs(normal[1]) < 1e-12)
+            or (self.plane == 'yOz' and abs(normal[0]) < 1e-12)):
+            # The clipping plane is orthogonal to the symmetry plane: we keep the symmetry
             clipped_half, indices = (
                     self.half
                     .with_metadata(index=np.arange(self.half.nb_faces))
@@ -496,7 +495,7 @@ class RotationSymmetricMesh(AbstractMesh):
         return self.merged().extract_faces(faces_id, name=name)
 
     def translated(self, shift, *, name=None) -> Union[RotationSymmetricMesh, Mesh]:
-        if (abs(shift[0]) < 1e-12 and abs(shift[1] < 1e-12)):
+        if abs(shift[0]) < 1e-12 and abs(shift[1]) < 1e-12:
             # Vertical translation
             return RotationSymmetricMesh(
                     self.wedge.translated_z(shift[2]),
@@ -538,9 +537,6 @@ class RotationSymmetricMesh(AbstractMesh):
             name=name
         )
 
-    def _metadata_of_wedge(self, k, i):
-        return self.faces_metadata[k][i*self.wedge.nb_faces:(i+1)*self.wedge.nb_faces]
-
     def join_meshes(
         self,
         *meshes,
@@ -552,30 +548,14 @@ class RotationSymmetricMesh(AbstractMesh):
             all(m.n == self.n for m in meshes) and
             # With opposite axes, the wedges are not in the same order.
             all(m.axis == self.axis for m in meshes)):
-                if return_masks:
-                    joined_wegdes, wedges_masks = self.wedge.join_meshes(
-                        *[m.wedge for m in meshes],
-                        return_masks=True
-                    )
-                    masks = [np.concatenate([w_mesh]*self.n) for w_mesh in wedges_masks]
-                else:
-                    joined_wegdes = self.wedge.join_meshes(
-                        *[m.wedge for m in meshes],
-                        return_masks=False
-                    )
-
-                all_meshes = [self, *meshes]
-                faces_metadata = {k: np.concatenate(
-                    [m._metadata_of_wedge(k, i) for i in range(self.n) for m in all_meshes],
-                    axis=0
-                    )
-                                  for k in AbstractMesh._common_metadata_keys(*all_meshes)}
+                joined_wedges, wedges_masks = self.wedge.join_meshes(*[m.wedge for m in meshes], return_masks=True)
+                masks = [np.tile(mask, self.n) for mask in wedges_masks]
 
                 joined_mesh = RotationSymmetricMesh(
-                        wedge=joined_wegdes,
+                        wedge=joined_wedges,
                         n=self.n,
                         axis=self.axis,
-                        faces_metadata=faces_metadata,
+                        faces_metadata=_join_metadata([self, *meshes], masks),
                         name=name,
                         )
 
@@ -628,7 +608,7 @@ class RotationSymmetricMesh(AbstractMesh):
                 n=self.n,
                 axis=self.axis,
                 faces_metadata=faces_metadata,
-                name=self.name)
+                name=name)
 
     @lru_cache
     def merged(self, name=None) -> Mesh:
