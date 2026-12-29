@@ -15,6 +15,7 @@ import pytest
 import numpy as np
 
 import capytaine as cpt
+import capytaine_test_helpers as helpers
 
 ##########################
 #  Connected components  #
@@ -100,3 +101,24 @@ def test_connected_components_at_waterline_of_torus():
     mesh = cpt.load_mesh(gmsh_mesh)
     cc = connected_components_of_waterline(mesh)
     assert len(cc) == 2
+
+
+######################
+#  Symmetric meshes  #
+######################
+
+@pytest.mark.parametrize("name", helpers.symmetric_spheres().keys())
+def test_connected_components_of_symmetric_mesh(name):
+    # The mesh is not split along its seams
+    from capytaine.meshes.geometry import connected_components, connected_components_of_waterline
+    mesh = helpers.symmetric_spheres()[name].immersed_part()
+    assert [c.nb_faces for c in connected_components(mesh)] == [mesh.nb_faces]
+    assert len(connected_components_of_waterline(mesh)) == 1
+
+
+def test_connected_components_of_two_symmetric_bodies():
+    from capytaine.meshes import ReflectionSymmetricMesh
+    from capytaine.meshes.geometry import connected_components, connected_components_of_waterline
+    mesh = ReflectionSymmetricMesh(helpers.small_sphere_mesh().translated_x(3.0), plane="yOz")
+    assert len(connected_components(mesh)) == 2
+    assert len(connected_components_of_waterline(mesh)) == 2
